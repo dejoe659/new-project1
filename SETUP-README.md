@@ -289,3 +289,13 @@ When someone registers as a member, they get a welcome email within seconds (mee
 - The daily job (08:00 Lagos) also sends any that were missed.
 - Switch it on/off in Admin > Messages > Automations ("welcome" rule: automatic + email).
 - Until a domain and Resend are set up, Gmail may put it in spam.
+
+## Phase 19 – Birthdays, service reminders, attendance thank-you
+
+The daily job (08:00 Lagos) now also sends, by email, to members who ticked email consent and have not opted out:
+- **Birthday** message on their birthday (29 Feb is celebrated on 28 Feb in other years). Uses the date of birth from registration.
+- **Service reminder** the morning of each regular service in `meeting_schedule` (Tuesday, Thursday, Friday, Saturday).
+- **Thank-you** the day after a service, to members who were marked present.
+- Missed a service: the existing absent follow-up (Phase 6).
+Each is switched on/off by its row in `automation_rules` (`birthday`, `meeting_reminder`, `attendance_thanks`, `absent_followup`), set to automatic + email. One message per person per event, ever.
+Limits: the job runs once a day, so reminders go out in the morning, not "2 hours before". Gmail allows about 400 emails a day (EMAIL_DAILY_LIMIT).

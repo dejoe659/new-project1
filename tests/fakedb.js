@@ -1,7 +1,7 @@
 // A small in-memory stand-in for Supabase's REST API, plus mocked SMS / WhatsApp providers.
 // It understands exactly the filters the code uses, so webhook ordering and duplicate handling are tested for real.
 // Same rule as the real database: a queue row with any other category is rejected.
-const QUEUE_CATEGORIES = ['welcome','visitor_thanks','visitor_followup','meeting_reminder','meeting_cancelled','meeting_venue_changed','birthday','absent_followup','announcement','manual'];
+const QUEUE_CATEGORIES = ['welcome','visitor_thanks','visitor_followup','meeting_reminder','meeting_cancelled','meeting_venue_changed','birthday','absent_followup','announcement','manual','attendance_thanks'];
 const UNIQUE = { provider_webhooks: ["provider", "dedupe_key"], contact_suppressions: ["channel", "address"], message_log: [], message_queue: ["idempotency_key"], event_registrations: ["event_id", "phone_key"] };
 function create(seed = {}) {
   const t = { provider_webhooks: [], message_log: [], contact_suppressions: [], member_preferences: [], members: [], communication_settings: [], ...seed };

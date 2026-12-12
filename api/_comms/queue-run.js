@@ -8,6 +8,7 @@ const visitors = require("./visitors");
 const eventReminders = require("./event-reminders");
 const weekly = require("./weekly");
 const memberWelcome = require("./members-welcome");
+const memberCycle = require("./member-cycle");
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
 module.exports = async (req, res) => {
@@ -24,8 +25,10 @@ module.exports = async (req, res) => {
   try { reminded = await eventReminders.run(); } catch (e) { console.error("event reminders failed:", e); reminded = { error: true }; }
   let memberWelcomed;
   try { memberWelcomed = await memberWelcome.run(); } catch (e) { console.error("member welcome failed:", e); memberWelcomed = { error: true }; }
+  let cycle;
+  try { cycle = await memberCycle.run(); } catch (e) { console.error("member cycle failed:", e); cycle = { error: true }; }
   let summary;
   try { summary = weekly.isMondayInLagos() ? await weekly.run() : { skipped: true }; } catch (e) { console.error("weekly summary failed:", e); summary = { error: true }; }
-  const r = await queue.runBatch({ limit: 25, workerId: "cron" });
-  res.status(200).json({ started, followUp, welcomed, memberWelcomed, reminded, summary, ...r });
+  const r = await queue.runBatch({ limit: 100, budgetMs: 24000, workerId: "cron" });
+  res.status(200).json({ started, followUp, welcomed, memberWelcomed, cycle, reminded, summary, ...r });
 };
