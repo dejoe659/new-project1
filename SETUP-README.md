@@ -299,3 +299,24 @@ The daily job (08:00 Lagos) now also sends, by email, to members who ticked emai
 - Missed a service: the existing absent follow-up (Phase 6).
 Each is switched on/off by its row in `automation_rules` (`birthday`, `meeting_reminder`, `attendance_thanks`, `absent_followup`), set to automatic + email. One message per person per event, ever.
 Limits: the job runs once a day, so reminders go out in the morning, not "2 hours before". Gmail allows about 400 emails a day (EMAIL_DAILY_LIMIT).
+
+## Phase 20 – Premium dashboard and the AI Calling Centre
+
+**Dashboard.** `/admin` now has a navy-and-gold sidebar with: Overview, Members, Visitors, Departments, Leadership, Events & Programmes, Attendance, Follow-up Centre, AI Calling Centre, Announcements, Reports & Analytics, Notifications, User Management, Settings (plus the older modules under "More modules"). The header has search, the notification bell, quick actions, the clock (Lagos time) and your profile. The Overview refreshes itself every minute. It works on phones (menu button at the top left).
+- Settings > Automatic messages lets a super administrator switch each automatic message on/off and choose Email / SMS / WhatsApp.
+- User Management lets a super administrator change an administrator's role or remove them.
+
+**AI Calling Centre.** Scripts, consent, do-not-call and the call log are built and connected to the database. Rules enforced by the server on every call:
+- The opening is built in code and always says it is the DCF UNN automated assistant calling from Dunamis Campus Fellowship, University of Nigeria, Nsukka. Editing a script cannot remove it.
+- A member is only called if an administrator has recorded that they agreed to phone calls (Consent tab). No record = no call.
+- Anyone who asks to stop goes on the do-not-call list automatically; only a super administrator can remove a number.
+- Calls only between 08:00 and 20:00 Lagos time.
+- The assistant's instructions forbid inventing dates/details, claiming to be a pastor, and require offering a human leader.
+- 8 editable scripts are included (visitor welcome, welfare, service reminder, prayer reminder, conference invite, workers' meeting, departmental follow-up, announcement).
+
+**Placing real calls needs a voice provider (not set up yet).** Nothing is dialled until you connect one. When you have an AI voice-calling service that can receive a webhook, add these in Vercel > Environment Variables:
+- `VOICE_WEBHOOK_URL`: the address we send each call job to (it gets the number, the opening line, and the full instructions).
+- `VOICE_WEBHOOK_SECRET`: sent as `Authorization: Bearer ...` so your provider can trust the request.
+- `VOICE_CALLBACK_SECRET`: your provider reports each result by POSTing `{action:"result", call_id, status, note, duration_seconds}` to `/api/comms/calling` with `Authorization: Bearer <this secret>`.
+Use a calling number you are authorised to use. Never fake a caller ID.
+Until then, administrators can still record outcomes by hand for calls made by a person.
