@@ -26,10 +26,14 @@ const providerReady = () => !!process.env.VOICE_WEBHOOK_URL;
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
 // ---------- what the assistant says first. Fixed wording from the DCF brief.
+const DEFAULT_FULL = "Hello, good day. Am I speaking with {name}?\n\nMy name is the DCF UNN automated assistant, and I'm calling from Dunamis Campus Fellowship, University of Nigeria, Nsukka.\n\nHow are you doing today?\n\nWe're reaching out regarding {purpose}. Is this a convenient time to talk?";
+const DEFAULT_SHORT = "Hello, good day. This is the automated assistant calling from Dunamis Campus Fellowship, UNN. How are you doing today?";
+// An administrator may reword the opening, but it must always say who is calling.
+const identityOk = (t) => /dcf unn|dunamis campus fellowship/i.test(t) && /automated assistant/i.test(t);
 function opening(name, script) {
-  const first = String(name || "").trim().split(/\s+/)[0] || "there";
-  if (script && script.opening_style === "short") return "Hello, good day. This is the automated assistant calling from Dunamis Campus Fellowship, UNN. How are you doing today?";
-  return `Hello, good day. Am I speaking with ${first}?\n\nMy name is the DCF UNN automated assistant, and I'm calling from Dunamis Campus Fellowship, University of Nigeria, Nsukka.\n\nHow are you doing today?\n\nWe're reaching out regarding ${script ? script.purpose : "the fellowship"}. Is this a convenient time to talk?`;
+  const first = String(name || "").trim().split(/\s+/)[0] || "there", purpose = script ? script.purpose : "the fellowship";
+  const t = script && script.opening_text && identityOk(script.opening_text) ? script.opening_text : (script && script.opening_style === "short" ? DEFAULT_SHORT : DEFAULT_FULL);
+  return t.replace(/\{name\}/g, first).replace(/\{purpose\}/g, purpose);
 }
 const RULES = [
   "Identify yourself as the DCF UNN automated assistant, calling from Dunamis Campus Fellowship, University of Nigeria, Nsukka, at the start of every call.",
@@ -100,7 +104,9 @@ const staff = {
 };
 const write = {
   async script_save(b, me) {
-    const row = { title: text(b.title, 120), purpose: text(b.purpose, 200), guide: text(b.guide, 3000), opening_style: b.opening_style === "short" ? "short" : "full", is_active: b.is_active !== false, updated_by: me.email, updated_at: new Date().toISOString() };
+    const ot = text(b.opening_text, 800);
+    if (ot && !identityOk(ot)) throw new Bad("The opening must say that it is the DCF UNN automated assistant calling from Dunamis Campus Fellowship.");
+    const row = { opening_text: ot || null, title: text(b.title, 120), purpose: text(b.purpose, 200), guide: text(b.guide, 3000), opening_style: b.opening_style === "short" ? "short" : "full", is_active: b.is_active !== false, updated_by: me.email, updated_at: new Date().toISOString() };
     if (!row.title || !row.purpose || !row.guide) throw new Bad("Title, call purpose and conversation guide are all required.");
     if (b.id) { if (!UUID.test(b.id)) throw new Bad("Bad id."); await srv(`call_scripts?id=eq.${b.id}`, { method: "PATCH", body: JSON.stringify(row) }); await audit(me, "call_script_update", b.id); return { ok: true }; }
     const key = text(b.key, 40).toLowerCase().replace(/[^a-z0-9_]/g, "_") || row.title.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40);
@@ -191,4 +197,4 @@ module.exports = async (req, res) => {
     return res.status(200).json(out);
   } catch (e) { if (e instanceof Bad) return res.status(e.code).json({ error: e.message }); throw e; }
 };
-module.exports.opening = opening; module.exports.systemPrompt = systemPrompt; module.exports.inCallingHours = inCallingHours; module.exports.clock = clock;
+module.exports.opening = opening; module.exports.DEFAULTS = { full: DEFAULT_FULL, short: DEFAULT_SHORT }; module.exports.systemPrompt = systemPrompt; module.exports.inCallingHours = inCallingHours; module.exports.clock = clock;

@@ -320,3 +320,18 @@ Limits: the job runs once a day, so reminders go out in the morning, not "2 hour
 - `VOICE_CALLBACK_SECRET`: your provider reports each result by POSTing `{action:"result", call_id, status, note, duration_seconds}` to `/api/comms/calling` with `Authorization: Bearer <this secret>`.
 Use a calling number you are authorised to use. Never fake a caller ID.
 Until then, administrators can still record outcomes by hand for calls made by a person.
+
+## Phase 22 – Messages without tick-boxes; editable call opening; connecting calls
+
+**Messages.** The join form no longer has the three "how we will contact you" tick-boxes. Joining means agreeing to WhatsApp, SMS and email, and the form says so. STOP replies, the email unsubscribe link, the suppression list and a member's opt-out are still honoured everywhere. Phone calls still need a recorded "yes" (Consent tab).
+
+**Editing a call.** AI Calling Centre > Scripts > Edit: the opening line, the call purpose and the conversation guide are all editable; the system refuses to save an opening that does not say it is the DCF UNN automated assistant. `{name}` and `{purpose}` are filled in for each call. Details like a venue or date go in the "approved details" box when you schedule calls.
+
+**Connecting real calls (checklist).**
+1. Choose an AI voice-calling service. Before paying, confirm it can (a) call Nigerian mobile numbers and (b) call from a number you are allowed to use. Never fake a caller ID.
+2. In that service create a voice assistant (voice, language, speed). Its instructions will come from us for every call, so keep its own prompt generic.
+3. Make the service reachable by our system. When "Place queued calls now" is pressed, we POST this to `VOICE_WEBHOOK_URL` with `Authorization: Bearer VOICE_WEBHOOK_SECRET`:
+   `{ call_id, to: "+234...", caller_identity: "DCF UNN", opening, system_prompt, callback }`
+   Your service (or a small bridge such as Make or n8n) must start a call to `to`, say `opening` first, and follow `system_prompt`.
+4. When the call ends, your side POSTs `{ action:"result", call_id, status, note, duration_seconds }` to `https://dcf-unn-site.vercel.app/api/comms/calling` with `Authorization: Bearer VOICE_CALLBACK_SECRET`. `status` is one of: completed, no_answer, busy, failed, wrong_number, opted_out, callback_requested, wants_human. `opted_out` puts the number on the do-not-call list automatically.
+5. Add the three variables in Vercel (Production), redeploy, record consent for a test member (yourself), schedule one call to yourself and place it. Check the outcome appears in the Calls tab.
