@@ -1,0 +1,60 @@
+// People and settings for the admin dashboard.
+//   Any administrator:  people (administrators, care team, faculty coordinators), rules (automations), status (what is connected)
+//   Super administrator: rule_set, admin_role, admin_remove
+const { SB, srv, hasSrv, adminHeaders } = require("./db");
+const { adminAuth } = require("./admin-auth");
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ROLES = ["super_admin", "content_admin", "moderator"], MODES = ["disabled", "automatic", "approval"], CHANNELS = ["email", "sms", "whatsapp"];
+class Bad extends Error { constructor(m, c = 400) { super(m); this.code = c; } }
+async function emails() {
+  const r = await fetch(`${SB()}/auth/v1/admin/users?page=1&per_page=1000`, { headers: adminHeaders() });
+  const j = r.ok ? await r.json() : { users: [] };
+  return Object.fromEntries((j.users || []).map((u) => [u.id, u.email]));
+}
+async function audit(me, action, id, details = {}) {
+  try { await srv("admin_audit_logs", { method: "POST", body: JSON.stringify({ admin_user_id: me.id, admin_email: me.email, admin_role: me.role, action, entity: "team", entity_id: id || null, details }) }); } catch (e) { console.error("team audit not written:", action); }
+}
+const any = {
+  async people() {
+    const [admins, care, coords, em] = await Promise.all([srv("admins?select=user_id,role,created_at&order=created_at.asc&limit=200"), srv("care_team?select=email,role&limit=200"),
+      srv("academic_coordinators?select=email,name,active,faculty_ids&limit=500"), emails()]);
+    return { admins: admins.map((a) => ({ user_id: a.user_id, email: em[a.user_id] || "(unknown)", role: a.role, since: a.created_at })),
+      care_team: care.map((c) => ({ email: c.email, role: c.role })), coordinators: coords.map((c) => ({ email: c.email, name: c.name, active: c.active, faculties: (c.faculty_ids || []).length })) };
+  },
+  async rules() { return { rules: await srv("automation_rules?select=key,mode,channels,updated_at&order=key.asc&limit=50") }; },
+  async status() {
+    const e = process.env;
+    return { email: !!(e.GMAIL_USER && e.GMAIL_APP_PASSWORD), sms: !!(e.TERMII_API_KEY && e.TERMII_SENDER_ID), whatsapp: !!(e.WHATSAPP_TOKEN && e.WHATSAPP_PHONE_ID), voice: !!e.VOICE_WEBHOOK_URL, cron_protected: !!e.CRON_SECRET, server_key: hasSrv() };
+  },
+};
+const boss = {
+  async rule_set(b, me) {
+    if (!MODES.includes(b.mode)) throw new Bad("Choose disabled, automatic or approval.");
+    const channels = [...new Set((Array.isArray(b.channels) ? b.channels : []).filter((c) => CHANNELS.includes(c)))];
+    const hit = await srv(`automation_rules?key=eq.${encodeURIComponent(String(b.key))}`, { method: "PATCH", json: true, headers: { Prefer: "return=representation" }, body: JSON.stringify({ mode: b.mode, channels, updated_by: me.id, updated_at: new Date().toISOString() }) });
+    if (!hit.length) throw new Bad("Unknown automation.", 404);
+    await audit(me, "automation_rule_set", null, { key: b.key, mode: b.mode, channels }); return { ok: true };
+  },
+  async admin_role(b, me) {
+    if (!UUID.test(String(b.user_id)) || !ROLES.includes(b.role)) throw new Bad("Choose an administrator and a role.");
+    if (b.user_id === me.id) throw new Bad("You cannot change your own role.");
+    await srv(`admins?user_id=eq.${b.user_id}`, { method: "PATCH", body: JSON.stringify({ role: b.role }) }); await audit(me, "admin_role_change", b.user_id, { role: b.role }); return { ok: true };
+  },
+  async admin_remove(b, me) {
+    if (!UUID.test(String(b.user_id))) throw new Bad("Choose an administrator.");
+    if (b.user_id === me.id) throw new Bad("You cannot remove yourself.");
+    await srv(`admins?user_id=eq.${b.user_id}`, { method: "DELETE" }); await audit(me, "admin_remove", b.user_id); return { ok: true };
+  },
+};
+module.exports = async (req, res) => {
+  if (req.method !== "POST") return res.status(405).json({ error: "POST only." });
+  if (!hasSrv()) return res.status(503).json({ error: "Server key missing." });
+  const me = await adminAuth(req, res); if (!me) return; const b = req.body || {};
+  try {
+    let out;
+    if (any[b.action]) out = await any[b.action](b);
+    else if (boss[b.action]) { if (me.role !== "super_admin") throw new Bad("Only a super administrator can do that.", 403); out = await boss[b.action](b, me); }
+    else throw new Bad("Unknown action.");
+    return res.status(200).json(out);
+  } catch (e) { if (e instanceof Bad) return res.status(e.code).json({ error: e.message }); throw e; }
+};
