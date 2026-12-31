@@ -28,7 +28,7 @@ const any = {
   async rules() { return { rules: await srv("automation_rules?select=key,mode,channels,updated_at&order=key.asc&limit=50") }; },
   async status() {
     const e = process.env;
-    return { email: !!(e.GMAIL_USER && e.GMAIL_APP_PASSWORD), sms: !!(e.TERMII_API_KEY && e.TERMII_SENDER_ID), whatsapp: !!(e.WHATSAPP_TOKEN && e.WHATSAPP_PHONE_ID), voice: !!e.VOICE_WEBHOOK_URL, cron_protected: !!e.CRON_SECRET, server_key: hasSrv() };
+    return { email: !!(e.GMAIL_USER && e.GMAIL_APP_PASSWORD), sms: !!(e.TERMII_API_KEY && e.TERMII_SENDER_ID), whatsapp: !!(e.WHATSAPP_TOKEN && e.WHATSAPP_PHONE_ID), voice: !!e.VOICE_WEBHOOK_URL || !!(e.ELEVENLABS_API_KEY && e.ELEVENLABS_AGENT_ID && e.ELEVENLABS_PHONE_NUMBER_ID), elevenlabs_key: !!e.ELEVENLABS_API_KEY, cron_protected: !!e.CRON_SECRET, server_key: hasSrv() };
   },
 };
 const boss = {

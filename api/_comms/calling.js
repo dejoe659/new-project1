@@ -22,7 +22,8 @@ const keyOf = (phone) => { const n = normalize(phone); return n.ok ? n.digits.sl
 const clock = { now: () => new Date() };
 const lagosHour = (d = clock.now()) => new Date(d.getTime() + 36e5).getUTCHours();
 const inCallingHours = (d = clock.now()) => { const h = lagosHour(d); return h >= 8 && h < 20; };
-const providerReady = () => !!process.env.VOICE_WEBHOOK_URL;
+const eleven = () => !!(process.env.ELEVENLABS_API_KEY && process.env.ELEVENLABS_AGENT_ID && process.env.ELEVENLABS_PHONE_NUMBER_ID);
+const providerReady = () => !!process.env.VOICE_WEBHOOK_URL || eleven();
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
 // ---------- what the assistant says first. Fixed wording from the DCF brief.
@@ -146,8 +147,17 @@ const write = {
       const mine = await srv(`call_log?id=eq.${c.id}&status=eq.queued`, { method: "PATCH", json: true, headers: { Prefer: "return=representation" }, body: JSON.stringify({ status: "calling", started_at: new Date().toISOString(), provider: "webhook" }) });
       if (!mine.length) continue;
       try {
-        const r = await fetch(process.env.VOICE_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (process.env.VOICE_WEBHOOK_SECRET || "") },
-          body: JSON.stringify({ call_id: c.id, to: normalize(m.phone).e164, caller_identity: "DCF UNN", opening: opening(m.full_name, s), system_prompt: await systemPrompt(s, m.full_name, c.outcome_note), callback: { action: "result" } }) });
+        const to = normalize(m.phone).e164, prompt = await systemPrompt(s, m.full_name, c.outcome_note); let r;
+        if (eleven()) {
+          // ElevenLabs agent: the agent's own prompt carries the DCF UNN identity rules; these variables fill the mandatory opening.
+          const path = process.env.ELEVENLABS_TELEPHONY === "sip" ? "sip-trunk" : "twilio";
+          r = await fetch("https://api.elevenlabs.io/v1/convai/" + path + "/outbound-call", { method: "POST", headers: { "Content-Type": "application/json", "xi-api-key": process.env.ELEVENLABS_API_KEY },
+            body: JSON.stringify({ agent_id: process.env.ELEVENLABS_AGENT_ID, agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID, to_number: to, conversation_initiation_client_data: { dynamic_variables: { member_name: m.full_name, call_purpose: s.purpose || "a message from the fellowship", call_guide: String(s.guide || "").slice(0, 1500) } } }) });
+          if (r.ok) { try { const j = await r.json(); await srv(`call_log?id=eq.${c.id}`, { method: "PATCH", body: JSON.stringify({ provider: "elevenlabs", outcome_note: "ElevenLabs conversation " + (j.conversation_id || "") }) }); } catch (_) {} }
+        } else {
+          r = await fetch(process.env.VOICE_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (process.env.VOICE_WEBHOOK_SECRET || "") },
+            body: JSON.stringify({ call_id: c.id, to, caller_identity: "DCF UNN", opening: opening(m.full_name, s), system_prompt: prompt, callback: { action: "result" } }) });
+        }
         if (!r.ok) throw new Error("provider " + r.status); dialled++;
       } catch (e) { await srv(`call_log?id=eq.${c.id}`, { method: "PATCH", body: JSON.stringify({ status: "failed", outcome_note: "Could not reach the voice provider", ended_at: new Date().toISOString() }) }); }
     }

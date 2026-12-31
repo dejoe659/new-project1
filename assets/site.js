@@ -1,6 +1,6 @@
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const mb=$(".menu");mb.onclick=()=>{const o=$("nav").classList.toggle("open");mb.setAttribute("aria-expanded",o)};
+const mb=$(".menu");document.addEventListener("click",e=>{$$("nav details.more[open]").forEach(d=>{if(!d.contains(e.target))d.open=false})});const mq=matchMedia("(max-width:760px)"),fixMore=()=>$$("nav details.more").forEach(d=>{if(mq.matches)d.open=true});fixMore();mq.addEventListener&&mq.addEventListener("change",fixMore);mb.onclick=()=>{const o=$("nav").classList.toggle("open");mb.setAttribute("aria-expanded",o)};
 const SB_URL="https://takdaiqvaxancqrqwwhy.supabase.co",SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRha2RhaXF2YXhhbmNxcnF3d2h5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyMDkyNDUsImV4cCI6MjEwODc4NTI0NX0.cMNEb_tr1gRtVRwJa5kQqvqctyR9UjdroJ34umG4L8Q";
 // Shrink the photo in the browser (max 800px, JPEG) so uploads are small and fast on mobile data.
 const shrink=async f=>{if(!/^image\//.test(f.type))throw new Error("Please choose an image file.");const i=await createImageBitmap(f),s=Math.min(1,800/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext("2d").drawImage(i,0,0,c.width,c.height);
