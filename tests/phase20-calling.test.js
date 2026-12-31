@@ -92,3 +92,12 @@ test("the opening can be reworded, but must still say who is calling", async () 
   const r = await s.call("ed", { action: "preview", script_id: S1, name: "Ada Obi" }); assert.equal(r.body.opening, "Good day Ada, this is the DCF UNN automated assistant from Dunamis Campus Fellowship about a reminder.");
   s.db.t.call_scripts[0].opening_text = "Hello {name}."; assert.match((await s.call("ed", { action: "preview", script_id: S1, name: "Ada" })).body.opening, /DCF UNN automated assistant, and I.m calling from Dunamis Campus Fellowship/);  // an unsafe stored text falls back to the safe default
 });
+test("birthday calls are queued only for today's birthdays that said yes to calls", async () => {
+  const s = setup();
+  s.db.t.call_scripts.push({ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", key: "birthday_wish", title: "Birthday", purpose: "wishing you a happy birthday", guide: "Wish them well.", opening_style: "full", is_active: true });
+  s.db.t.members[0].date_of_birth = "2004-12-31"; s.db.t.members[1].date_of_birth = "2003-12-31"; s.db.t.members[2].date_of_birth = "2004-06-01";
+  const r = await s.mod.birthdayCalls("2026-12-31");
+  assert.equal(r.queued, 1);                                  // member 1 consented; member 2 is on do-not-call; member 3 is not today
+  assert.equal(s.db.t.call_log.length, 1); assert.equal(s.db.t.call_log[0].script_key, "birthday_wish");
+  await s.mod.birthdayCalls("2026-12-31"); assert.equal(s.db.t.call_log.length, 1);  // never twice in a day
+});

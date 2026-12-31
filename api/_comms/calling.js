@@ -70,6 +70,23 @@ async function loadGate() {
   return { pref: Object.fromEntries(prefs.map((p) => [p.member_id, p])), dnc: new Set(dnc.map((d) => d.phone_key)) };
 }
 
+// Birthday calls: queue a friendly call for each member whose birthday is today (29 Feb counts on 28 Feb in other years).
+// Same gates as every call (recorded consent, not on do-not-call, valid number). Calls are placed by the "Place queued calls" step, only 8:00-20:00 Lagos.
+async function birthdayCalls(today) {
+  today = today || new Date(Date.now() + 36e5).toISOString().slice(0, 10);
+  const [y, mo, d] = today.split("-").map(Number), leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0, md = `${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const [s] = await srv("call_scripts?key=eq.birthday_wish&is_active=eq.true&select=id,key&limit=1"); if (!s) return { queued: 0, note: "no birthday script" };
+  const [members, g] = await Promise.all([srv("members?review_status=eq.approved&date_of_birth=not.is.null&select=id,full_name,phone,date_of_birth&limit=5000"), loadGate()]);
+  const rows = [], skipped = {};
+  for (const m of members) {
+    const b = String(m.date_of_birth).slice(5, 10); if (!(b === md || (b === "02-29" && !leap && md === "02-28"))) continue;
+    const why = await gates(m, g.pref[m.id], g.dnc); if (why) { skipped[why] = (skipped[why] || 0) + 1; continue; }
+    rows.push({ idempotency_key: `call:birthday_wish:${m.id}:${today}`, member_id: m.id, script_id: s.id, script_key: s.key, recipient_name: m.full_name, phone_key: keyOf(m.phone), status: "queued", created_by: "automatic" });
+  }
+  if (rows.length) await srv("call_log?on_conflict=idempotency_key", { method: "POST", body: JSON.stringify(rows), headers: { Prefer: "resolution=ignore-duplicates,return=minimal" } });
+  return { queued: rows.length, skipped };
+}
+
 async function addDnc(me, { phone, member_id, reason }) {
   const k = keyOf(phone); if (!k) throw new Bad("That is not a valid phone number.");
   await srv("do_not_call?on_conflict=phone_key", { method: "POST", body: JSON.stringify({ phone_key: k, member_id: member_id || null, reason: text(reason, 200) || null, added_by: me ? me.email : "provider" }), headers: { Prefer: "resolution=ignore-duplicates,return=minimal" } });
@@ -135,6 +152,7 @@ const write = {
     await audit(me, "call_scheduled", s.id, { count: rows.length }); return { queued: rows.length, skipped };
   },
   // Sends queued calls to the voice provider. Safe to press twice: a call is claimed before it is sent.
+  async birthday_queue(b, me) { const r = await birthdayCalls(); await audit(me, "birthday_calls_queued", null, { queued: r.queued }); return r; },
   async dial(b, me) {
     if (!providerReady()) return { dialled: 0, provider_ready: false, message: "No voice provider is connected yet, so nothing was dialled. Calls stay queued." };
     if (!inCallingHours()) return { dialled: 0, provider_ready: true, message: "Calls are only placed between 8:00 and 20:00 Lagos time." };
@@ -207,4 +225,4 @@ module.exports = async (req, res) => {
     return res.status(200).json(out);
   } catch (e) { if (e instanceof Bad) return res.status(e.code).json({ error: e.message }); throw e; }
 };
-module.exports.opening = opening; module.exports.DEFAULTS = { full: DEFAULT_FULL, short: DEFAULT_SHORT }; module.exports.systemPrompt = systemPrompt; module.exports.inCallingHours = inCallingHours; module.exports.clock = clock;
+module.exports.birthdayCalls = birthdayCalls; module.exports.opening = opening; module.exports.DEFAULTS = { full: DEFAULT_FULL, short: DEFAULT_SHORT }; module.exports.systemPrompt = systemPrompt; module.exports.inCallingHours = inCallingHours; module.exports.clock = clock;

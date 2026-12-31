@@ -100,7 +100,7 @@ async function attendanceThanks(today = lagosDay()) {
 
 async function run() {
   const out = {};
-  for (const [k, f] of [["birthdays", birthdays], ["reminders", serviceReminders], ["thanks", attendanceThanks]]) {
+  for (const [k, f] of [["birthdays", birthdays], ["reminders", serviceReminders], ["thanks", attendanceThanks], ["birthday_calls", () => require("./calling").birthdayCalls()]]) {
     try { out[k] = await f(); } catch (e) { console.error(k + " failed:", e); out[k] = { error: true }; }   // one failing never blocks the others
   }
   return out;
