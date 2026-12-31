@@ -4,6 +4,8 @@
 const { SB, srv, hasSrv, adminHeaders } = require("./db");
 const { adminAuth } = require("./admin-auth");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MODULES = ["overview","members","visitors","departments","leadership","events","attendance","followup","calling","announcements","report","notifications","users","settings","care","academic","alumni","testimonies","gallery","sermons"];
+const SITE_KEYS = { about_vision: "text", about_mission: "text", about_mandate: "list", about_commitment: "text", about_taglines: "list", contact_info: "object", site_notice: "object" };
 const ROLES = ["super_admin", "content_admin", "moderator"], MODES = ["disabled", "automatic", "approval"], CHANNELS = ["email", "sms", "whatsapp"];
 class Bad extends Error { constructor(m, c = 400) { super(m); this.code = c; } }
 async function emails() {
@@ -11,16 +13,18 @@ async function emails() {
   const j = r.ok ? await r.json() : { users: [] };
   return Object.fromEntries((j.users || []).map((u) => [u.id, u.email]));
 }
+const cleanModules = (m) => (Array.isArray(m) ? [...new Set(m.filter((x) => MODULES.includes(x)))] : null);
 async function audit(me, action, id, details = {}) {
   try { await srv("admin_audit_logs", { method: "POST", body: JSON.stringify({ admin_user_id: me.id, admin_email: me.email, admin_role: me.role, action, entity: "team", entity_id: id || null, details }) }); } catch (e) { console.error("team audit not written:", action); }
 }
 const any = {
   async people() {
-    const [admins, care, coords, em] = await Promise.all([srv("admins?select=user_id,role,created_at&order=created_at.asc&limit=200"), srv("care_team?select=email,role&limit=200"),
+    const [admins, care, coords, em] = await Promise.all([srv("admins?select=user_id,role,modules,created_at&order=created_at.asc&limit=200"), srv("care_team?select=email,role&limit=200"),
       srv("academic_coordinators?select=email,name,active,faculty_ids&limit=500"), emails()]);
-    return { admins: admins.map((a) => ({ user_id: a.user_id, email: em[a.user_id] || "(unknown)", role: a.role, since: a.created_at })),
+    return { admins: admins.map((a) => ({ user_id: a.user_id, email: em[a.user_id] || "(unknown)", role: a.role, modules: a.modules || null, since: a.created_at })),
       care_team: care.map((c) => ({ email: c.email, role: c.role })), coordinators: coords.map((c) => ({ email: c.email, name: c.name, active: c.active, faculties: (c.faculty_ids || []).length })) };
   },
+  async site() { const rows = await srv("site_settings?select=key,value,updated_at,updated_by&limit=50"); return { settings: Object.fromEntries(rows.map((r) => [r.key, r])), modules: MODULES }; },
   async rules() { return { rules: await srv("automation_rules?select=key,mode,channels,updated_at&order=key.asc&limit=50") }; },
   async status() {
     const e = process.env;
@@ -39,6 +43,36 @@ const boss = {
     if (!UUID.test(String(b.user_id)) || !ROLES.includes(b.role)) throw new Bad("Choose an administrator and a role.");
     if (b.user_id === me.id) throw new Bad("You cannot change your own role.");
     await srv(`admins?user_id=eq.${b.user_id}`, { method: "PATCH", body: JSON.stringify({ role: b.role }) }); await audit(me, "admin_role_change", b.user_id, { role: b.role }); return { ok: true };
+  },
+  async admin_add(b, me) {
+    const email = String(b.email || "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Bad("Enter a valid email address.");
+    if (!ROLES.includes(b.role)) throw new Bad("Choose a role.");
+    const modules = cleanModules(b.modules);
+    const list = await fetch(`${SB()}/auth/v1/admin/users?page=1&per_page=1000`, { headers: adminHeaders() }).then((r) => (r.ok ? r.json() : { users: [] }));
+    let user = (list.users || []).find((u) => (u.email || "").toLowerCase() === email), invited = false;
+    if (!user) {
+      const r = await fetch(`${SB()}/auth/v1/invite`, { method: "POST", headers: { ...adminHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      if (!r.ok) throw new Bad("Could not invite that email. " + (await r.text()).slice(0, 120), 502);
+      user = await r.json(); invited = true;
+    }
+    if (!UUID.test(String(user.id))) throw new Bad("Could not create that user.", 502);
+    await srv("admins?on_conflict=user_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ user_id: user.id, role: b.role, modules }) });
+    await audit(me, "admin_add", user.id, { email, role: b.role, modules }); return { ok: true, invited };
+  },
+  async admin_modules(b, me) {
+    if (!UUID.test(String(b.user_id))) throw new Bad("Choose an administrator.");
+    const modules = cleanModules(b.modules);
+    await srv(`admins?user_id=eq.${b.user_id}`, { method: "PATCH", body: JSON.stringify({ modules }) }); await audit(me, "admin_modules", b.user_id, { modules }); return { ok: true };
+  },
+  async site_set(b, me) {
+    const kind = SITE_KEYS[b.key]; if (!kind) throw new Bad("Unknown setting.");
+    let v = b.value;
+    if (kind === "text") { v = String(v || "").trim(); if (!v || v.length > 3000) throw new Bad("Enter some text (up to 3000 characters)."); }
+    else if (kind === "list") { if (!Array.isArray(v) || !v.length || v.length > 12) throw new Bad("Provide between 1 and 12 items."); v = v.map((x) => { const o = {}; for (const k of Object.keys(x || {})) o[String(k).slice(0, 20)] = String(x[k] ?? "").trim().slice(0, 1500); return o; }); }
+    else { if (!v || typeof v !== "object" || Array.isArray(v)) throw new Bad("Invalid value."); const o = {}; for (const k of Object.keys(v)) o[String(k).slice(0, 20)] = typeof v[k] === "boolean" ? v[k] : String(v[k] ?? "").trim().slice(0, 600); v = o; }
+    await srv("site_settings?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: b.key, value: v, updated_at: new Date().toISOString(), updated_by: me.email }) });
+    await audit(me, "site_set", null, { key: b.key }); return { ok: true };
   },
   async admin_remove(b, me) {
     if (!UUID.test(String(b.user_id))) throw new Bad("Choose an administrator.");

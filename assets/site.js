@@ -24,3 +24,13 @@ $$("[data-src]").forEach(async el=>{try{const r=await fetch("/api/public?type="+
  if(a.length)el.innerHTML=a.map(tpl[el.dataset.src]).join("")}catch{}});
 const q=$("#q");if(q)q.oninput=()=>$$("#mlist .card").forEach(c=>c.hidden=!c.dataset.s.includes(q.value.toLowerCase()));
 if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js");
+
+// Content the super administrator edits in the dashboard (falls back to the page's own text if it cannot load).
+(async()=>{try{const r=await fetch(SB_URL+"/rest/v1/site_settings?select=key,value",{headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY}});if(!r.ok)return;const S=Object.fromEntries((await r.json()).map(x=>[x.key,x.value]));
+ const set=(k,fn)=>{const el=document.querySelector('[data-site="'+k+'"]');if(el&&S[k]!=null)fn(el,S[k])};
+ set("about_vision",(e,v)=>e.textContent=v);set("about_mission",(e,v)=>e.textContent=v);set("about_commitment",(e,v)=>e.textContent=v);
+ set("about_mandate",(e,v)=>e.innerHTML=v.map((m,i)=>`<article class="card"><h3>${i+1}. ${esc(m.title)}</h3><p>${esc(m.text)}</p></article>`).join(""));
+ set("about_taglines",(e,v)=>e.innerHTML=v.map(m=>`<p class="band2"><small>${esc(m.label)}</small><br>${esc(m.text)}</p>`).join(""));
+ const c=S.contact_info;if(c){const f=document.querySelector("footer");if(f){const t=f.querySelector('a[href^="tel:"]');if(t&&c.phone){t.textContent=c.phone;t.href="tel:+234"+c.phone.replace(/\D/g,"").replace(/^0/,"")}const w=f.querySelector('a[href^="https://wa.me"]');if(w&&c.phone){w.textContent="WhatsApp "+c.phone;w.href="https://wa.me/234"+c.phone.replace(/\D/g,"").replace(/^0/,"")}const m=f.querySelector('a[href^="mailto:"]');if(m&&c.email){m.textContent=c.email;m.href="mailto:"+c.email}const d=t&&t.parentElement;if(d&&c.times){const n=d.lastChild;if(n&&n.nodeType===3)n.textContent=c.times}}}
+ const n=S.site_notice;if(n&&n.enabled&&n.text){const b=document.createElement("div");b.className="site-notice";b.setAttribute("role","status");b.textContent=n.text;document.body.prepend(b)}
+}catch(e){}})();

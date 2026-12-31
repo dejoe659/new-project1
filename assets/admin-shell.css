@@ -111,3 +111,6 @@ body.adm #view>form.form>h2{flex:0 0 100%;margin:0;font-size:1.15rem}
 body.adm #view>form.form>label{flex:1 1 200px;margin:0}
 body.adm #view>form.form>button{flex:0 0 auto;width:auto;padding:.65rem 1.4rem}
 body.adm #view>form.form>.msg{flex:0 0 100%;margin:0}
+body.adm .modgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.4rem .8rem;margin:.5rem 0 1rem}
+body.adm .mand{display:grid;grid-template-columns:150px 1fr;gap:.5rem;margin:.4rem 0}@media(max-width:640px){body.adm .mand{grid-template-columns:1fr}}
+body.adm .card label{display:block;margin:.6rem 0 0;font-size:.85rem;color:var(--muted)}body.adm .card textarea,body.adm .card label input:not([type=checkbox]){width:100%}

@@ -110,7 +110,10 @@
     const tt = document.getElementById("pageTitle"); if (tt) tt.textContent = TITLES[t] || "Dashboard";
     clearInterval(D.live); window.scrollTo(0, 0);
   };
-  D.who = (email, role) => { const w = document.getElementById("meName"); if (w) w.innerHTML = `${esc(email)}<small>${esc(String(role).replace("_", " "))}</small>`; const a = document.getElementById("meAv"); if (a) a.textContent = initials(email.split("@")[0].replace(/[._]/g, " ")); };
+  const GROUP = { approvals: "announcements", messages: "announcements" };
+  D.allowed = (t) => { t = GROUP[t] || t; const m = D.ctx && D.ctx.modules; return D.ctx.role === "super_admin" || !Array.isArray(m) || m.includes(t) || t === "overview" && m.length === 0; };
+  D.firstAllowed = () => [...NAV, ...MORE].map((n) => n[1]).find((t) => D.allowed(t)) || "overview";
+  D.who = (email, role) => { document.querySelectorAll("#tabs button[data-t]").forEach((b) => { b.hidden = !D.allowed(b.dataset.t); }); const g = document.querySelector("#tabs .grp"); if (g) g.hidden = !MORE.some((n) => D.allowed(n[1])); const w = document.getElementById("meName"); if (w) w.innerHTML = `${esc(email)}<small>${esc(String(role).replace("_", " "))}</small>`; const a = document.getElementById("meAv"); if (a) a.textContent = initials(email.split("@")[0].replace(/[._]/g, " ")); };
   D.afterRender = () => { if (D.pendingFind) { const q = D.pendingFind.toLowerCase(); D.pendingFind = null; setTimeout(() => { document.querySelectorAll("#view .row").forEach((r) => { r.style.display = r.textContent.toLowerCase().includes(q) ? "" : "none"; }); }, 50); } };
 
   // ---------- Overview
@@ -186,20 +189,46 @@
   };
 
   // ---------- Users
+  const ALLM = [...NAV, ...MORE].filter((n) => n[1] !== "overview").map((n) => [n[0], n[1]]);
   D.tabs.users = tabGuard("users", async () => {
     V().innerHTML = head("User Management", "Who can sign in, and what they are allowed to do.") + skeleton();
     const p = await api("team", { action: "people" }), me = D.ctx.me;
     const sel = (a) => isBoss() && a.user_id !== me ? `<select data-role="${a.user_id}">${["super_admin", "content_admin", "moderator"].map((r) => `<option value="${r}" ${r === a.role ? "selected" : ""}>${r.replace("_", " ")}</option>`).join("")}</select> <button class="danger sm" data-rm="${a.user_id}">Remove</button>` : pill(a.role.replace("_", " "), a.role === "super_admin" ? "gold" : "");
-    V().innerHTML = head("User Management", "Who can sign in, and what they are allowed to do.") + `<div class="card scroll"><h3>Administrators</h3><table class="tbl"><thead><tr><th>Email</th><th>Role</th><th>Since</th></tr></thead><tbody>${p.admins.map((a) => `<tr><td><b>${esc(a.email)}</b>${a.user_id === me ? " " + pill("you", "ok") : ""}</td><td>${sel(a)}</td><td>${esc(when(a.since))}</td></tr>`).join("")}</tbody></table>
+    V().innerHTML = head("User Management", "Who can sign in, and what they are allowed to do.", isBoss() ? `<button class="btn" id="addAdm">Add a person</button>` : "") + `<div class="card scroll"><h3>Administrators</h3><table class="tbl"><thead><tr><th>Email</th><th>Role</th><th>Can open</th><th>Since</th></tr></thead><tbody>${p.admins.map((a) => `<tr><td><b>${esc(a.email)}</b>${a.user_id === me ? " " + pill("you", "ok") : ""}</td><td>${sel(a)}</td><td>${a.role === "super_admin" || !a.modules ? "Everything for the role" : a.modules.length + " of " + ALLM.length + " sections"}${isBoss() && a.role !== "super_admin" ? ` <button class="ghost sm" data-acc="${a.user_id}">Edit access</button>` : ""}</td><td>${esc(when(a.since))}</td></tr>`).join("")}</tbody></table>
       <div class="banner info" style="margin-top:1rem"><div><b>Roles.</b> Super admin: everything, including sending messages and managing people. Content admin: edits content and writes messages. Moderator: can look but cannot change anything. Faculty coordinators and the care team are managed in <a href="#" data-go="academic">Academic help</a> and <a href="#" data-go="care">Care</a>, and see only their own area.</div></div></div>
       <div class="grid two" style="margin-top:1rem"><div class="card"><h3>Faculty coordinators ${pill(p.coordinators.length)}</h3>${p.coordinators.map((c) => `<div class="act"><div style="flex:1">${esc(c.name || c.email)}<div class="msg" style="margin:0;font-size:.8rem">${esc(c.email)}</div></div>${pill(c.active ? "active" : "off", c.active ? "ok" : "grey")}</div>`).join("") || empty("None yet", "Add coordinators in Academic help.", "cap")}</div>
       <div class="card"><h3>Care team ${pill(p.care_team.length)}</h3>${p.care_team.map((c) => `<div class="act"><div style="flex:1">${esc(c.email)}</div>${pill(c.role)}</div>`).join("") || empty("None yet", "Add people in Care.", "heart")}</div></div>`;
     const root = V();
     root.onchange = async (e) => { const u = e.target.dataset.role; if (!u) return; try { await api("team", { action: "admin_role", user_id: u, role: e.target.value }); } catch (x) { alert(x.message); } D.tabs.users(); };
-    root.onclick = async (e) => { const u = e.target.dataset.rm; if (!u) return; if (!confirm("Remove this administrator's access? They will no longer be able to sign in to the dashboard.")) return; try { await api("team", { action: "admin_remove", user_id: u }); } catch (x) { alert(x.message); } D.tabs.users(); };
+    const accessForm = (title, a, withEmail) => { const cur = a && Array.isArray(a.modules) ? a.modules : ALLM.map((m) => m[1]); const m = modal(`<h3>${title}</h3>${withEmail ? `<label>Email address<input id="aem" type="email" placeholder="name@example.com" required></label>` : `<p class="msg">${esc(a.email)}</p>`}<label>Role<select id="arole">${["content_admin", "moderator", "super_admin"].map((r) => `<option value="${r}" ${a && a.role === r ? "selected" : ""}>${r.replace("_", " ")}</option>`).join("")}</select></label><p class="msg">Tick the sections this person may open. (A super admin always has everything.)</p><div class="modgrid">${ALLM.map((x) => `<label class="ck"><input type="checkbox" data-mod="${x[1]}" ${cur.includes(x[1]) ? "checked" : ""}> ${esc(x[0])}</label>`).join("")}</div><p><button class="btn" id="asave">${withEmail ? "Send invite" : "Save access"}</button> <span class="msg" id="amsg"></span></p>`);
+      m.querySelector("#arole").style.display = withEmail ? "" : "none"; m.querySelector("#arole").closest("label").style.display = withEmail ? "" : "none";
+      m.querySelector("#asave").onclick = async () => { const mods = [...m.querySelectorAll("[data-mod]")].filter((c) => c.checked).map((c) => c.dataset.mod), msg = m.querySelector("#amsg"); msg.textContent = "Saving…"; try { const r = withEmail ? await api("team", { action: "admin_add", email: m.querySelector("#aem").value, role: m.querySelector("#arole").value, modules: mods }) : await api("team", { action: "admin_modules", user_id: a.user_id, modules: mods }); m.remove(); if (r && r.invited) alert("Invite sent. They will get an email to set a password, then can sign in at /admin."); D.tabs.users(); } catch (x) { msg.textContent = x.message; } }; };
+    const ab = document.getElementById("addAdm"); if (ab) ab.onclick = () => accessForm("Add a person", null, true);
+    root.onclick = async (e) => { const acc = e.target.dataset.acc; if (acc) return accessForm("Edit access", p.admins.find((x) => x.user_id === acc), false); const u = e.target.dataset.rm; if (!u) return; if (!confirm("Remove this administrator's access? They will no longer be able to sign in to the dashboard.")) return; try { await api("team", { action: "admin_remove", user_id: u }); } catch (x) { alert(x.message); } D.tabs.users(); };
   });
 
   // ---------- Settings
+  async function siteContent(root) {
+    const S = (await api("team", { action: "site" })).settings || {}, val = (k, d) => (S[k] ? S[k].value : d), box = document.createElement("div"); box.className = "card"; box.style.marginTop = "1rem";
+    const mand = val("about_mandate", []), tag = val("about_taglines", []), ci = val("contact_info", {}), nt = val("site_notice", {});
+    const ta = (id, v, r = 3) => `<textarea id="${id}" rows="${r}" style="width:100%">${esc(v)}</textarea>`;
+    box.innerHTML = `<h3>Website content</h3><p class="msg">What visitors read on the About page, the footer and the site banner. Changes show on the public site straight away.</p>
+      <label>Vision${ta("sc_vision", val("about_vision", ""))}</label><label>Mission${ta("sc_mission", val("about_mission", ""), 4)}</label>
+      <label>Core commitment${ta("sc_commit", val("about_commitment", ""))}</label>
+      <h4>Threefold mandate</h4>${mand.map((m, i) => `<div class="mand"><input data-mt="${i}" value="${esc(m.title)}" aria-label="Title"><textarea data-mx="${i}" rows="2">${esc(m.text)}</textarea></div>`).join("")}
+      <h4>Headline lines</h4>${tag.map((m, i) => `<div class="mand"><input data-gl="${i}" value="${esc(m.label)}" aria-label="Label"><input data-gx="${i}" value="${esc(m.text)}" aria-label="Text"></div>`).join("")}
+      <h4>Contact and meeting times</h4><label>Phone<input id="sc_ph" value="${esc(ci.phone || "")}"></label><label>Email<input id="sc_em" value="${esc(ci.email || "")}"></label><label>Meeting times<input id="sc_tm" value="${esc(ci.times || "")}"></label>
+      <h4>Site banner</h4><label class="ck"><input type="checkbox" id="sc_ne" ${nt.enabled ? "checked" : ""}> Show a banner across the top of every page</label><label>Banner text<input id="sc_nt" value="${esc(nt.text || "")}" maxlength="200"></label>
+      <p><button class="btn" id="sc_save">Save website content</button> <span class="msg" id="sc_msg"></span></p>`;
+    root.appendChild(box);
+    box.querySelector("#sc_save").onclick = async () => { const g = (i) => box.querySelector(i), m = g("#sc_msg"); m.textContent = "Saving…"; try {
+      const put = (key, value) => api("team", { action: "site_set", key, value });
+      await put("about_vision", g("#sc_vision").value); await put("about_mission", g("#sc_mission").value); await put("about_commitment", g("#sc_commit").value);
+      await put("about_mandate", mand.map((_, i) => ({ title: g(`[data-mt="${i}"]`).value, text: g(`[data-mx="${i}"]`).value })));
+      await put("about_taglines", tag.map((_, i) => ({ label: g(`[data-gl="${i}"]`).value, text: g(`[data-gx="${i}"]`).value })));
+      await put("contact_info", { phone: g("#sc_ph").value, email: g("#sc_em").value, times: g("#sc_tm").value }); await put("site_notice", { enabled: g("#sc_ne").checked, text: g("#sc_nt").value });
+      m.textContent = "Saved. The public site now shows this."; } catch (x) { m.textContent = x.message; } };
+  }
   D.tabs.settings = tabGuard("settings", async () => {
     V().innerHTML = head("Settings", "Your account, automatic messages and connections.") + skeleton();
     const [r, st] = await Promise.all([api("team", { action: "rules" }), api("team", { action: "status" })]);
@@ -209,6 +238,7 @@
       <div class="card"><h3>Connections</h3>${chip("Email (Gmail)", st.email)}${chip("SMS (Termii)", st.sms)}${chip("WhatsApp", st.whatsapp)}${chip("Voice provider (AI calls)", st.voice)}${chip("Daily job protected", st.cron_protected)}</div></div>
       <div class="card scroll" style="margin-top:1rem"><h3>Automatic messages</h3><p class="msg">${isBoss() ? "Choose what the system sends by itself, and on which channels. People still only get messages on channels they agreed to." : "Only a super administrator can change these."}</p>
       <table class="tbl"><thead><tr><th>Message</th><th>Mode</th><th>Email</th><th>SMS</th><th>WhatsApp</th><th></th></tr></thead><tbody>${r.rules.map((x) => `<tr data-rule="${esc(x.key)}"><td><b>${esc(NAMES[x.key] || x.key)}</b></td><td><select data-f="mode" ${isBoss() ? "" : "disabled"}>${["disabled", "approval", "automatic"].map((m) => `<option value="${m}" ${m === x.mode ? "selected" : ""}>${m === "approval" ? "needs approval" : m === "automatic" ? "automatic" : "off"}</option>`).join("")}</select></td>${["email", "sms", "whatsapp"].map((c) => `<td><input type="checkbox" data-c="${c}" ${(x.channels || []).includes(c) ? "checked" : ""} ${isBoss() ? "" : "disabled"} aria-label="${c}"></td>`).join("")}<td>${isBoss() ? `<button class="btn sm" data-save>Save</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+    if (isBoss()) siteContent(V());
     document.getElementById("spw").onclick = () => document.getElementById("chpw").click();
     V().onclick = async (e) => { if (e.target.dataset.save === undefined) return; const tr = e.target.closest("tr"); try { await api("team", { action: "rule_set", key: tr.dataset.rule, mode: tr.querySelector("[data-f=mode]").value, channels: [...tr.querySelectorAll("[data-c]")].filter((c) => c.checked).map((c) => c.dataset.c) }); e.target.textContent = "Saved ✓"; setTimeout(() => e.target.textContent = "Save", 1500); } catch (x) { alert(x.message); } };
   });
