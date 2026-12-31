@@ -5,7 +5,7 @@ const { SB, srv, hasSrv, adminHeaders } = require("./db");
 const { adminAuth } = require("./admin-auth");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MODULES = ["overview","members","visitors","departments","leadership","events","attendance","followup","calling","announcements","report","notifications","users","settings","care","academic","alumni","testimonies","gallery","sermons"];
-const SITE_KEYS = { about_vision: "text", about_mission: "text", about_mandate: "list", about_commitment: "text", about_taglines: "list", contact_info: "object", site_notice: "object" };
+const SITE_KEYS = { about_vision: "text", about_mission: "text", about_mandate: "list", about_commitment: "text", about_taglines: "list", contact_info: "object", site_notice: "object", unn_logo_url: "text" };
 const ROLES = ["super_admin", "content_admin", "moderator"], MODES = ["disabled", "automatic", "approval"], CHANNELS = ["email", "sms", "whatsapp"];
 class Bad extends Error { constructor(m, c = 400) { super(m); this.code = c; } }
 async function emails() {

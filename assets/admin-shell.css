@@ -114,3 +114,8 @@ body.adm #view>form.form>.msg{flex:0 0 100%;margin:0}
 body.adm .modgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.4rem .8rem;margin:.5rem 0 1rem}
 body.adm .mand{display:grid;grid-template-columns:150px 1fr;gap:.5rem;margin:.4rem 0}@media(max-width:640px){body.adm .mand{grid-template-columns:1fr}}
 body.adm .card label{display:block;margin:.6rem 0 0;font-size:.85rem;color:var(--muted)}body.adm .card textarea,body.adm .card label input:not([type=checkbox]){width:100%}
+body.adm .flwrap{display:grid;grid-template-columns:300px 1fr;gap:1rem;align-items:start}@media(max-width:900px){body.adm .flwrap{grid-template-columns:1fr}}
+body.adm .fllist{max-height:78vh;overflow:auto}body.adm .flrow{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:#fff!important;color:var(--ink)!important;border:1px solid var(--line);border-radius:10px;padding:.55rem .8rem;margin:.3rem 0;cursor:pointer}
+body.adm .flrow small{color:var(--muted)}body.adm .flrow.on{border-color:var(--royal);background:#eef2fb!important}
+body.adm .flprev{display:grid;place-items:center;background:#e9edf6}body.adm .flprev canvas{width:100%;max-width:520px;height:auto;border-radius:10px;box-shadow:0 10px 30px rgba(11,31,77,.25)}
+body.adm #view .flrow,body.adm #view .flrow b{color:var(--ink)!important}body.adm #view .flrow small{color:var(--muted)!important}
