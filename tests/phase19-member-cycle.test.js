@@ -43,3 +43,15 @@ test("rules that are off send nothing, and the combined run reports each part", 
   assert.equal((await s.cyc.birthdays("2026-12-12")).enabled, false);
   const r = await s.cyc.run(); assert.ok("birthdays" in r && "reminders" in r && "thanks" in r);
 });
+test("leaders are told the day before whose birthday it is (names only)", async () => {
+  const nodemailer = require("nodemailer"), sent = []; nodemailer.createTransport = () => ({ sendMail: async (m) => { sent.push(m); } });
+  const api = load({ ...PROVIDERS, GMAIL_USER: "fellowship@x.com", GMAIL_APP_PASSWORD: "pw" });
+  const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222";
+  const db = create({ members: [M(1, { date_of_birth: "2003-12-13", department: "Choir", level: "200" }), M(2, { date_of_birth: "2003-12-14" })], admins: [{ user_id: A, role: "super_admin" }, { user_id: B, role: "moderator" }] }); db.install({});
+  const inner = global.fetch; global.fetch = async (url, opt) => url.includes("/auth/v1/admin/users") ? { ok: true, status: 200, json: async () => ({ users: [{ id: A, email: "boss@x.com" }, { id: B, email: "mod@x.com" }] }) } : inner(url, opt);
+  const r = await api("_comms/member-cycle.js").adminBirthdayHeadsUp("2026-12-12");
+  assert.equal(r.people, 1); assert.equal(r.sent, 2);                      // fellowship inbox + the super admin (not the moderator)
+  assert.deepEqual(sent.map((m) => m.to).sort(), ["boss@x.com", "fellowship@x.com"]);
+  assert.match(sent[0].subject, /Birthday tomorrow: Ada Obi1/); assert.match(sent[0].text, /Choir, Level 200/); assert.doesNotMatch(sent[0].text, /08031234567|a1@x\.com|2003/);
+  assert.equal((await api("_comms/member-cycle.js").adminBirthdayHeadsUp("2026-12-20")).people, 0);
+});

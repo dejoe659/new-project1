@@ -98,11 +98,32 @@ async function attendanceThanks(today = lagosDay()) {
   await enqueue(rows); return { enabled: true, sessions: sessions.length, queued: rows.length, skipped };
 }
 
+// Heads-up for the leaders: the day before, tell the fellowship inbox and every super / content administrator whose birthday is tomorrow.
+// Staff only: names, department and level (no phone, email or birth year).
+const bdayOn = (dob, day) => { const [y, mo, d] = day.split("-").map(Number), leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0, md = `${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`, b = String(dob).slice(5, 10); return b === md || (b === "02-29" && !leap && md === "02-28"); };
+async function adminEmails() {
+  const { SB, adminHeaders } = require("./db");
+  const [admins, users] = await Promise.all([srv("admins?role=in.(super_admin,content_admin)&select=user_id&limit=200"), fetch(`${SB()}/auth/v1/admin/users?page=1&per_page=1000`, { headers: adminHeaders() }).then((r) => (r.ok ? r.json() : { users: [] }))]);
+  const em = Object.fromEntries((users.users || []).map((u) => [u.id, u.email])); return [...new Set(admins.map((a) => em[a.user_id]).filter(Boolean))];
+}
+async function adminBirthdayHeadsUp(today = lagosDay()) {
+  const tomorrow = lagosDay(new Date(new Date(today + "T12:00:00Z").getTime() + 864e5));
+  const list = (await srv("members?review_status=eq.approved&date_of_birth=not.is.null&select=full_name,department,level,date_of_birth&order=full_name.asc&limit=5000")).filter((m) => bdayOn(m.date_of_birth, tomorrow));
+  if (!list.length) return { people: 0, sent: 0 };
+  const { mail, mailTo } = require("../_lib");
+  const lines = list.map((m) => `- ${m.full_name}${m.department || m.level ? " (" + [m.department, m.level && "Level " + m.level].filter(Boolean).join(", ") + ")" : ""}`);
+  const subject = `Birthday tomorrow: ${list.length === 1 ? list[0].full_name : list.length + " members"} (${prettyDate(tomorrow)})`;
+  const body = `Birthdays tomorrow, ${prettyDate(tomorrow)}:\n\n${lines.join("\n")}\n\nIf birthday messages and calls are switched on, they go out automatically tomorrow morning (messages and call queueing at 8:00 AM; calls are placed from the Calling Centre). You may also want to greet them personally.\n\nOpen the dashboard: ${SITE}/admin`;
+  let sent = 0; try { await mail(subject, body); sent++; } catch (_) {}
+  for (const to of await adminEmails().catch(() => [])) { try { if (await mailTo(to, subject, body)) sent++; } catch (_) {} }
+  return { people: list.length, sent };
+}
+
 async function run() {
   const out = {};
-  for (const [k, f] of [["birthdays", birthdays], ["reminders", serviceReminders], ["thanks", attendanceThanks], ["birthday_calls", () => require("./calling").birthdayCalls()]]) {
+  for (const [k, f] of [["birthdays", birthdays], ["reminders", serviceReminders], ["thanks", attendanceThanks], ["birthday_calls", () => require("./calling").birthdayCalls()], ["birthday_headsup", adminBirthdayHeadsUp]]) {
     try { out[k] = await f(); } catch (e) { console.error(k + " failed:", e); out[k] = { error: true }; }   // one failing never blocks the others
   }
   return out;
 }
-module.exports = { run, birthdays, serviceReminders, attendanceThanks, birthdayWording, reminderWording, thanksWording, isoWeekday };
+module.exports = { adminBirthdayHeadsUp, bdayOn, run, birthdays, serviceReminders, attendanceThanks, birthdayWording, reminderWording, thanksWording, isoWeekday };

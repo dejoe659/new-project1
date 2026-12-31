@@ -335,3 +335,7 @@ Until then, administrators can still record outcomes by hand for calls made by a
    Your service (or a small bridge such as Make or n8n) must start a call to `to`, say `opening` first, and follow `system_prompt`.
 4. When the call ends, your side POSTs `{ action:"result", call_id, status, note, duration_seconds }` to `https://dcf-unn-site.vercel.app/api/comms/calling` with `Authorization: Bearer VOICE_CALLBACK_SECRET`. `status` is one of: completed, no_answer, busy, failed, wrong_number, opted_out, callback_requested, wants_human. `opted_out` puts the number on the do-not-call list automatically.
 5. Add the three variables in Vercel (Production), redeploy, record consent for a test member (yourself), schedule one call to yourself and place it. Check the outcome appears in the Calls tab.
+
+## Phase 24: birthdays in calls, and a day-before reminder for leaders
+- Birthday calls: a "Birthday wish" call script (editable in the Calling Centre). The 08:00 daily job queues a call for each member whose birthday is today who has agreed to phone calls and is not on the do-not-call list. Calls are placed from Calling Centre → Calls → "Place queued calls now" (8:00 to 20:00 Lagos only). "Queue birthday calls" does the same by hand.
+- Leader reminder: every morning at 08:00 the fellowship inbox and every super / content administrator get an email listing tomorrow's birthdays (names, department and level only).
