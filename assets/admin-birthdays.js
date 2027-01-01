@@ -113,8 +113,8 @@
   }
   function actionsHtml() {
     const e = S.ed; if (!e) return ""; const w = canWrite(), live = e.status === "published", link = e.id ? `${SITE}/birthdays?id=${e.id}` : "";
-    return `<div class="card"><div class="bar">${w && e.status !== "cancelled" ? `<button class="btn" id="bsave">Save draft</button><button class="btn" id="bappr">${e.status === "draft" ? "Approve and schedule" : "Re-approve"}</button>${e.status === "approved" ? `<button class="btn ghost" id="bpub">Publish now</button>` : ""}<button class="btn ghost dng" id="bcan">Cancel celebration</button>` : ""}</div>
-      <div class="bar"><button class="btn ghost" id="bdl">Download PNG</button><button class="btn ghost" id="bwa">WhatsApp</button><button class="btn ghost" id="bfb" ${live ? "" : "disabled"}>Facebook</button><button class="btn ghost" id="bcm">Copy message</button><button class="btn ghost" id="bcl" ${live ? "" : "disabled"}>Copy link</button></div>
+    return `<div class="card"><div class="bacts">${w && e.status !== "cancelled" ? `<button class="btn" id="bsave">Save draft</button><button class="btn" id="bappr">${e.status === "draft" ? "Approve and schedule" : "Re-approve"}</button>${e.status === "approved" ? `<button class="btn ghost" id="bpub">Publish now</button>` : ""}<button class="btn ghost dng" id="bcan">Cancel celebration</button>` : ""}</div>
+      <div class="bacts"><button class="btn ghost" id="bdl">Download PNG</button><button class="btn ghost" id="bwa">WhatsApp</button><button class="btn ghost" id="bfb" ${live ? "" : "disabled"}>Facebook</button><button class="btn ghost" id="bcm">Copy message</button><button class="btn ghost" id="bcl" ${live ? "" : "disabled"}>Copy link</button></div>
       <p class="msg">${e.status === "draft" ? "Approving draws the final graphic. It is published on the website automatically on the birthday (or straight away if the birthday is today). Any later edit needs approving again." : e.status === "approved" ? "Approved. It will go live automatically on the birthday." : live ? `Live on the website: ${esc(link)}` : ""}</p></div>`;
   }
   function commsHtml() {

@@ -126,7 +126,8 @@ body.adm .flrow .pill{margin-top:.25rem}
 body.adm .bmain>.card{margin-bottom:1rem}body.adm .bprev{display:grid;place-items:center;background:#e9edf6}body.adm .bprev canvas{width:100%;max-width:500px;height:auto;border-radius:10px;box-shadow:0 10px 30px rgba(11,31,77,.25)}
 body.adm .bgrid{display:grid;grid-template-columns:1fr 1fr;gap:.2rem 1rem}@media(max-width:700px){body.adm .bgrid{grid-template-columns:1fr}}
 body.adm .row2{display:flex;gap:.5rem}body.adm .row2 select{flex:1}
-body.adm .bar{display:flex;flex-wrap:wrap;gap:.5rem;margin:.2rem 0 .8rem}body.adm .bar .btn{margin:0}
-body.adm .bar .dng{margin-left:auto;color:var(--bad)!important;border-color:#e6b4ae!important}
+body.adm .bacts{display:flex;flex-wrap:wrap;gap:.5rem;margin:.2rem 0 .8rem}body.adm .bacts .btn{margin:0}
+body.adm .bacts .dng{margin-left:auto;color:var(--bad)!important;border-color:#e6b4ae!important}
 body.adm .pv pre{white-space:pre-wrap;background:#f4f6fb;border:1px solid var(--line);border-radius:10px;padding:.8rem;font:inherit;font-size:.9rem;max-height:260px;overflow:auto}
 body.adm .bmain label textarea,body.adm .bmain label input:not([type=checkbox]),body.adm .bmain label select{width:100%}
+body.adm label.ck{display:flex;gap:.6rem;align-items:flex-start;margin-top:.9rem;line-height:1.4}body.adm label.ck input{width:auto;margin-top:.2rem;flex:none}
