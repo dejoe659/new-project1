@@ -14,6 +14,7 @@ const routes = {
   alumni: require("../_comms/alumni"),
   calling: require("../_comms/calling"),
   team: require("../_comms/team"),
+  birthdays: require("../_comms/birthdays"),
 };
 module.exports = async (req, res) => {
   const h = routes[String((req.query && req.query.action) || "")];

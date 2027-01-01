@@ -30,11 +30,20 @@ function row(key, category, ch, m, w, r) {
 }
 function tally(skipped, why) { skipped[why] = (skipped[why] || 0) + 1; }
 
-function birthdayWording(name) {
-  const n = firstName(name);
-  return { subject: `Happy birthday, ${n}!`,
-    text: `Happy birthday, ${n}!\n\nEveryone at Dunamis Campus Fellowship is celebrating you today. We thank God for your life and pray that this new year brings you grace, joy, good health and success in your studies.\n\nMay the Lord bless you and keep you.\n\nWith love,\nDunamis Campus Fellowship, UNN`,
-    short: `Happy birthday ${n}! We thank God for your life and pray this new year brings you grace, joy and success. With love, DCF UNN` };
+const DEFAULT_VERSE = { ref: "Numbers 6:24-26", text: "The LORD bless thee, and keep thee: The LORD make his face shine upon thee, and be gracious unto thee: The LORD lift up his countenance upon thee, and give thee peace." };
+const BIRTHDAY_TPL = {
+  email_subject: "Happy Birthday, {full_name}! DCF UNN Celebrates You Today!",
+  email_body: "Dear {full_name},\n\nHappy Birthday!\n\nToday, the entire Dunamis Campus Fellowship, University of Nigeria, Nsukka, celebrates you and thanks God for the gift of your life.\n\nWe pray that this new chapter brings you greater dimensions of grace, wisdom, divine favour, spiritual growth and remarkable accomplishments.\n\nMay your light continue to shine, may your purpose become clearer, and may your life continually bring glory to God.\n\n{comment}\n\n{graphic}\n\n{verse}\n\n{link}\n\nWe are grateful to have you as part of our DCF family.\n\nWith love and prayers,\n\nDunamis Campus Fellowship (DCF)\nUniversity of Nigeria, Nsukka.",
+  sms: "Happy Birthday, {first_name}! The entire DCF UNN family celebrates God's faithfulness in your life today. May this new year bring you greater grace, wisdom, favour and kingdom impact. {verse_short} {link} - DCF UNN",
+};
+// Wording for a birthday. `c` is the approved celebration for today, if there is one (its comment, verse, graphic and page link are added).
+// `tpl` holds the leaders' edited templates (site_settings "birthday_templates"); anything missing falls back to the defaults above.
+function birthdayWording(name, c, tpl) {
+  const t = { ...BIRTHDAY_TPL, ...(tpl || {}) }, n = firstName(name), v = c && c.verse_ref && c.verse_text ? { ref: c.verse_ref, text: c.verse_text } : DEFAULT_VERSE;
+  const link = c && c.status === "published" ? `See your celebration: ${SITE}/birthdays?id=${c.id}` : "";
+  const vars = { full_name: name, first_name: n, comment: c && c.comment ? c.comment : "", graphic: c && c.graphic_url ? `[image:${c.graphic_url}]` : "", verse: `\u201C${v.text}\u201D\n${v.ref}`, verse_short: `(${v.ref})`, link };
+  const fill = (str) => String(str).replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : ""));
+  return { subject: fill(t.email_subject).replace(/\s+/g, " ").trim(), text: fill(t.email_body).replace(/\n{3,}/g, "\n\n").trim(), short: fill(t.sms).replace(/ {2,}/g, " ").trim() };
 }
 function reminderWording(name, s) {
   const n = firstName(name), when = hhmm(s.start_time);
@@ -51,15 +60,12 @@ function thanksWording(name, s) {
 
 async function birthdays(today = lagosDay()) {
   const channels = await rule("birthday"); if (!channels) return { enabled: false, queued: 0 };
-  const [y, mo, d] = today.split("-").map(Number), leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-  const md = `${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-  const [members, ctx] = await Promise.all([approvedMembers(), queue.loadContext()]);
+  const [members, ctx, cel, tplRow] = await Promise.all([approvedMembers(), queue.loadContext(), srv(`birthday_celebrations?celebrate_on=eq.${today}&status=in.(approved,published)&select=id,member_id,status,comment,verse_ref,verse_text,graphic_url&limit=500`), srv("site_settings?key=eq.birthday_templates&select=value&limit=1")]);
+  const byMember = Object.fromEntries(cel.filter((c) => c.member_id).map((c) => [c.member_id, c])), tpl = tplRow[0] && tplRow[0].value, y = Number(today.slice(0, 4));
   const rows = [], skipped = {};
   for (const m of members) {
-    if (!m.date_of_birth) continue;
-    const b = String(m.date_of_birth).slice(5, 10);
-    if (!(b === md || (b === "02-29" && !leap && md === "02-28"))) continue;
-    const w = birthdayWording(m.full_name);
+    if (!m.date_of_birth || !bdayOn(m.date_of_birth, today)) continue;
+    const w = birthdayWording(m.full_name, byMember[m.id], tpl);
     for (const ch of channels) { const r = queue.reach(m, ch, ctx.pref[m.id], ctx.blocked); if (r.why) { tally(skipped, r.why); continue; } rows.push(row(`birthday:${m.id}:${y}:${ch}`, "birthday", ch, m, w, r)); }
   }
   await enqueue(rows); return { enabled: true, queued: rows.length, skipped };
@@ -98,32 +104,54 @@ async function attendanceThanks(today = lagosDay()) {
   await enqueue(rows); return { enabled: true, sessions: sessions.length, queued: rows.length, skipped };
 }
 
-// Heads-up for the leaders: the day before, tell the fellowship inbox and every super / content administrator whose birthday is tomorrow.
-// Staff only: names, department and level (no phone, email or birth year).
+// ---- birthday celebrations (graphic + approval + website), all on the 08:00 Lagos daily job
 const bdayOn = (dob, day) => { const [y, mo, d] = day.split("-").map(Number), leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0, md = `${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`, b = String(dob).slice(5, 10); return b === md || (b === "02-29" && !leap && md === "02-28"); };
 async function adminEmails() {
   const { SB, adminHeaders } = require("./db");
   const [admins, users] = await Promise.all([srv("admins?role=in.(super_admin,content_admin)&select=user_id&limit=200"), fetch(`${SB()}/auth/v1/admin/users?page=1&per_page=1000`, { headers: adminHeaders() }).then((r) => (r.ok ? r.json() : { users: [] }))]);
   const em = Object.fromEntries((users.users || []).map((u) => [u.id, u.email])); return [...new Set(admins.map((a) => em[a.user_id]).filter(Boolean))];
 }
-async function adminBirthdayHeadsUp(today = lagosDay()) {
-  const tomorrow = lagosDay(new Date(new Date(today + "T12:00:00Z").getTime() + 864e5));
-  const list = (await srv("members?review_status=eq.approved&date_of_birth=not.is.null&select=full_name,department,level,date_of_birth&order=full_name.asc&limit=5000")).filter((m) => bdayOn(m.date_of_birth, tomorrow));
-  if (!list.length) return { people: 0, sent: 0 };
-  const { mail, mailTo } = require("../_lib");
-  const lines = list.map((m) => `- ${m.full_name}${m.department || m.level ? " (" + [m.department, m.level && "Level " + m.level].filter(Boolean).join(", ") + ")" : ""}`);
-  const subject = `Birthday tomorrow: ${list.length === 1 ? list[0].full_name : list.length + " members"} (${prettyDate(tomorrow)})`;
-  const body = `Birthdays tomorrow, ${prettyDate(tomorrow)}:\n\n${lines.join("\n")}\n\nIf birthday messages and calls are switched on, they go out automatically tomorrow morning (messages and call queueing at 8:00 AM; calls are placed from the Calling Centre). You may also want to greet them personally.\n\nOpen the dashboard: ${SITE}/admin`;
-  let sent = 0; try { await mail(subject, body); sent++; } catch (_) {}
+async function notifyLeaders(subject, body) {
+  const { mail, mailTo } = require("../_lib"); let sent = 0;
+  try { await mail(subject, body); sent++; } catch (_) {}
   for (const to of await adminEmails().catch(() => [])) { try { if (await mailTo(to, subject, body)) sent++; } catch (_) {} }
-  return { people: list.length, sent };
+  return sent;
+}
+const tomorrowOf = (today) => lagosDay(new Date(new Date(today + "T12:00:00Z").getTime() + 864e5));
+// Publish what the leaders approved, on the birthday. Unapproved drafts are never published; leaders are told when one is still incomplete.
+async function birthdayPublish(today = lagosDay()) {
+  const since = lagosDay(new Date(new Date(today + "T12:00:00Z").getTime() - 3 * 864e5));   // catch up if the job missed a day
+  const done = await srv(`birthday_celebrations?status=eq.approved&celebrate_on=lte.${today}&celebrate_on=gte.${since}&graphic_url=not.is.null`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ status: "published", published_at: new Date().toISOString(), updated_at: new Date().toISOString() }) });
+  const open = await srv(`birthday_celebrations?status=eq.draft&celebrate_on=eq.${today}&select=full_name&limit=100`);
+  let sent = 0;
+  if (done.length) sent += await notifyLeaders(`Birthday published: ${done.map((c) => c.full_name).join(", ")}`, `The birthday celebration is now live on the website:\n\n${done.map((c) => `- ${c.full_name}  ${SITE}/birthdays?id=${c.id}`).join("\n")}`);
+  if (open.length) sent += await notifyLeaders(`Birthday not ready: ${open.map((c) => c.full_name).join(", ")}`, `Today is the birthday of:\n\n${open.map((c) => `- ${c.full_name}`).join("\n")}\n\nThe birthday graphic has NOT been published because the preparation is not finished (it needs an appreciation message, a verse and your approval). Nothing incomplete is ever published. You can still finish it now: ${SITE}/admin (Birthdays). If you approve it today it goes live at once.`);
+  return { published: done.length, incomplete: open.length, sent };
+}
+// The day before: make sure each celebrant has a draft waiting, and tell the fellowship inbox and the super / content administrators where each one stands.
+async function adminBirthdayHeadsUp(today = lagosDay()) {
+  const tomorrow = tomorrowOf(today);
+  const people = (await srv("members?review_status=eq.approved&date_of_birth=not.is.null&select=id,full_name,department,level,date_of_birth,photo_url,hide_birthday&order=full_name.asc&limit=5000")).filter((m) => bdayOn(m.date_of_birth, tomorrow));
+  if (!people.length) return { people: 0, sent: 0 };
+  let cels = await srv(`birthday_celebrations?celebrate_on=eq.${tomorrow}&select=member_id,status,comment,verse_ref&limit=500`);
+  const have = new Set(cels.map((c) => c.member_id)), fresh = people.filter((m) => !have.has(m.id));
+  for (const m of fresh) {
+    try { await srv("birthday_celebrations", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ member_id: m.id, full_name: m.full_name, department: m.department || null, level: m.level || null, birth_month: Number(m.date_of_birth.slice(5, 7)), birth_day: Number(m.date_of_birth.slice(8, 10)), celebrate_on: tomorrow, photo_url: m.photo_url || null, hide_public: !!m.hide_birthday }) }); } catch (_) {}
+  }
+  if (fresh.length) cels = await srv(`birthday_celebrations?celebrate_on=eq.${tomorrow}&select=member_id,status,comment,verse_ref&limit=500`);
+  const st = Object.fromEntries(cels.map((c) => [c.member_id, c]));
+  const state = (m) => { const c = st[m.id]; if (!c || c.status === "cancelled") return c ? "cancelled" : "not started"; if (c.status === "approved" || c.status === "published") return "approved: it will go live automatically on the birthday"; return c.comment && c.verse_ref ? "ready for your preview and approval" : "needs your appreciation message"; };
+  const lines = people.map((m) => `- ${m.full_name}${m.department || m.level ? " (" + [m.department, m.level && "Level " + m.level].filter(Boolean).join(", ") + ")" : ""}: ${state(m)}`);
+  const subject = `Birthday tomorrow: ${people.length === 1 ? people[0].full_name : people.length + " members"} (${prettyDate(tomorrow)})`;
+  const body = `Birthdays tomorrow, ${prettyDate(tomorrow)}:\n\n${lines.join("\n")}\n\nPlease write the appreciation message and approve the graphic today so it can be published automatically tomorrow morning. Only approved graphics are published.\nTomorrow morning the birthday email, SMS and call queueing also go out automatically (if switched on).\n\nPrepare the celebrations: ${SITE}/admin (Birthdays)`;
+  return { people: people.length, drafted: fresh.length, sent: await notifyLeaders(subject, body) };
 }
 
 async function run() {
   const out = {};
-  for (const [k, f] of [["birthdays", birthdays], ["reminders", serviceReminders], ["thanks", attendanceThanks], ["birthday_calls", () => require("./calling").birthdayCalls()], ["birthday_headsup", adminBirthdayHeadsUp]]) {
+  for (const [k, f] of [["birthday_publish", birthdayPublish], ["birthdays", birthdays], ["reminders", serviceReminders], ["thanks", attendanceThanks], ["birthday_calls", () => require("./calling").birthdayCalls()], ["birthday_headsup", adminBirthdayHeadsUp]]) {
     try { out[k] = await f(); } catch (e) { console.error(k + " failed:", e); out[k] = { error: true }; }   // one failing never blocks the others
   }
   return out;
 }
-module.exports = { adminBirthdayHeadsUp, bdayOn, run, birthdays, serviceReminders, attendanceThanks, birthdayWording, reminderWording, thanksWording, isoWeekday };
+module.exports = { BIRTHDAY_TPL, adminBirthdayHeadsUp, birthdayPublish, bdayOn, run, birthdays, serviceReminders, attendanceThanks, birthdayWording, reminderWording, thanksWording, isoWeekday };

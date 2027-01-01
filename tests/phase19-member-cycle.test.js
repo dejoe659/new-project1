@@ -12,7 +12,7 @@ test("birthday message goes only to consenting members whose birthday is today",
   const [a, b, c] = [M(1, { date_of_birth: "2003-12-12" }), M(2, { date_of_birth: "2003-12-13" }), M(3, { date_of_birth: "2001-12-12" })];
   const s = setup({ automation_rules: [R("birthday")], members: [a, b, c], member_preferences: [P(a), P(b), P(c, { opted_out: true })] });
   assert.equal((await s.cyc.birthdays("2026-12-12")).queued, 1);
-  const q = s.db.t.message_queue; assert.equal(q[0].category, "birthday"); assert.match(q[0].subject, /Happy birthday, Ada/);
+  const q = s.db.t.message_queue; assert.equal(q[0].category, "birthday"); assert.match(q[0].subject, /Happy Birthday, Ada Obi1/);
   await s.cyc.birthdays("2026-12-12"); assert.equal(s.db.t.message_queue.length, 1);        // never twice
 });
 test("29 February birthdays are celebrated on 28 February in a non-leap year", async () => {

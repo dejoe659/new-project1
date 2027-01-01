@@ -339,3 +339,10 @@ Until then, administrators can still record outcomes by hand for calls made by a
 ## Phase 24: birthdays in calls, and a day-before reminder for leaders
 - Birthday calls: a "Birthday wish" call script (editable in the Calling Centre). The 08:00 daily job queues a call for each member whose birthday is today who has agreed to phone calls and is not on the do-not-call list. Calls are placed from Calling Centre → Calls → "Place queued calls now" (8:00 to 20:00 Lagos only). "Queue birthday calls" does the same by hand.
 - Leader reminder: every morning at 08:00 the fellowship inbox and every super / content administrator get an email listing tomorrow's birthdays (names, department and level only).
+
+## Phase 25: Birthday celebrations (admin Birthdays tab + public page)
+- **Flow:** the day before, the daily job creates a draft for each birthday and emails the leaders who still needs a message. An admin writes the appreciation message, picks a verse, previews the graphic and presses **Approve and schedule**. On the birthday the job publishes only approved celebrations to `/birthdays` and the home page. A draft is never published; leaders get a "not ready" reminder instead.
+- **Graphic:** drawn in the approver's browser (1080x1350) and saved to the gallery bucket under `birthdays/graphics/`. Upload the official UNN logo once in the Birthdays tab.
+- **Messages:** the birthday email/SMS use the approved message, verse, graphic and link. Templates are editable in Birthdays > Communications. Failed messages can be retried once from the same panel.
+- **Privacy:** `members.hide_birthday` / `hide_public` keep a person off the public page; only published rows are readable by visitors (RLS).
+- **Database:** migration 25 (already applied to the live project).
