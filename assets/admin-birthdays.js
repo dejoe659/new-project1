@@ -7,7 +7,7 @@
   const W = 1080, H = 1350, NAVY = "#0b1f4d", ROYAL = "#14307a", GOLD = "#c9a227", GOLD2 = "#e6c75c";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const SITE = "https://dcf-unn-site.vercel.app";
-  const S = { data: null, ed: null, dirty: false, photo: null, dcf: null, unn: null, note: "", tab: "design", hist: null, prev: null, suggest: 0, busy: false };
+  const S = { data: null, ed: null, dirty: false, photo: null, dcf: null, unn: null, note: "", tab: "design", hist: null, prev: null, suggest: 0, busy: false, size: "portrait" };
 
   const loadImg = (src, cors) => new Promise((ok) => { const i = new Image(); if (cors) i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
   const first = (n) => String(n || "").trim().split(/\s+/)[0];
@@ -18,43 +18,13 @@
   const call = (action, body) => D.api("birthdays", { action, ...body });
 
   // ---------- the graphic
-  function wrap(ctx, text, maxW) { const lines = []; let cur = ""; for (const w of String(text).split(/\s+/)) { const t = cur ? cur + " " + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines; }
-  function fit(ctx, text, font, maxW, start, min) { let s = start; do { ctx.font = font(s); if (ctx.measureText(text).width <= maxW) break; s -= 2; } while (s > min); return s; }
-  function spaced(ctx, text, x, y, gap) { const ch = [...text], w = ch.reduce((a, c) => a + ctx.measureText(c).width + gap, -gap); let cx = x - w / 2; ctx.textAlign = "left"; for (const c of ch) { ctx.fillText(c, cx, y); cx += ctx.measureText(c).width + gap; } ctx.textAlign = "center"; }
-  function circleImg(ctx, img, cx, cy, r) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.clip(); const k = Math.max((r * 2) / img.width, (r * 2) / img.height), w = img.width * k, h = img.height * k; ctx.drawImage(img, cx - w / 2, cy - h / 2 + (h > r * 2 ? -r * 0.08 : 0), w, h); ctx.restore(); }
-  function containImg(ctx, img, cx, cy, box) { const k = Math.min(box / img.width, box / img.height), w = img.width * k, h = img.height * k; ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h); }
-  function draw(cv) {
-    const e = S.ed, ctx = cv.getContext("2d"); cv.width = W; cv.height = H; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-    const g = ctx.createLinearGradient(0, 0, W * 0.6, H); g.addColorStop(0, NAVY); g.addColorStop(1, ROYAL); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    const rg = ctx.createRadialGradient(W / 2, 690, 60, W / 2, 690, 620); rg.addColorStop(0, "rgba(201,162,39,.30)"); rg.addColorStop(1, "rgba(201,162,39,0)"); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 70; i++) { const x = rnd() * W, y = 230 + rnd() * 900, r = 2 + rnd() * 5; if (Math.hypot(x - W / 2, y - 690) < 290 || (y > 870 && x > 90 && x < W - 90)) continue; ctx.fillStyle = `rgba(230,199,92,${0.25 + rnd() * 0.5})`; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
-    for (let i = 0; i < 14; i++) { const x = 70 + rnd() * (W - 140), y = 260 + rnd() * 820; if (Math.hypot(x - W / 2, y - 690) < 310 || (y > 860 && x > 90 && x < W - 90)) continue; ctx.save(); ctx.translate(x, y); ctx.rotate(rnd() * 3); ctx.fillStyle = "rgba(230,199,92,.55)"; ctx.fillRect(-9, -3, 18, 6); ctx.restore(); }
-    ctx.strokeStyle = GOLD; ctx.lineWidth = 4; ctx.strokeRect(30, 30, W - 60, H - 60); ctx.strokeStyle = "rgba(201,162,39,.4)"; ctx.lineWidth = 1.5; ctx.strokeRect(44, 44, W - 88, H - 88);
-    const hy = 150, R = 66;
-    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(150, hy, R + 6, 0, 7); ctx.fill(); if (S.dcf) circleImg(ctx, S.dcf, 150, hy, R); ctx.strokeStyle = GOLD; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(150, hy, R + 6, 0, 7); ctx.stroke();
-    ctx.fillStyle = "#fff"; ctx.font = "800 38px Fraunces, Georgia, serif"; ctx.fillText("Dunamis Campus Fellowship", W / 2, hy - 2);
-    ctx.fillStyle = GOLD2; ctx.font = '600 22px "Libre Franklin", sans-serif'; spaced(ctx, "UNIVERSITY OF NIGERIA, NSUKKA", W / 2, hy + 38, 3);
-    if (S.unn) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(W - 150, hy, R + 6, 0, 7); ctx.fill(); containImg(ctx, S.unn, W - 150, hy, R * 1.6); ctx.strokeStyle = GOLD; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(W - 150, hy, R + 6, 0, 7); ctx.stroke(); }
-    ctx.strokeStyle = "rgba(201,162,39,.7)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(110, 262); ctx.lineTo(W - 110, 262); ctx.stroke();
-    ctx.fillStyle = GOLD2; ctx.font = '600 32px "Libre Franklin", sans-serif'; spaced(ctx, "H A P P Y", W / 2, 312, 10);
-    const tg = ctx.createLinearGradient(0, 330, 0, 450); tg.addColorStop(0, "#fff"); tg.addColorStop(1, "#f1dd8f"); ctx.fillStyle = tg; ctx.font = "800 166px Fraunces, Georgia, serif"; ctx.fillText("Birthday!", W / 2, 440);
-    const cx = W / 2, cy = 676, pr = 168;
-    ctx.strokeStyle = "rgba(201,162,39,.45)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, pr + 32, 0, 7); ctx.stroke();
-    ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(cx, cy, pr + 13, 0, 7); ctx.fill(); ctx.fillStyle = NAVY; ctx.beginPath(); ctx.arc(cx, cy, pr + 4, 0, 7); ctx.fill();
-    if (S.photo) circleImg(ctx, S.photo, cx, cy, pr);
-    else { const pg = ctx.createLinearGradient(cx - pr, cy - pr, cx + pr, cy + pr); pg.addColorStop(0, "#1d3f91"); pg.addColorStop(1, NAVY); ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(cx, cy, pr, 0, 7); ctx.fill(); ctx.fillStyle = GOLD2; ctx.font = "800 130px Fraunces, Georgia, serif"; ctx.fillText((e.full_name || "DCF").split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase(), cx, cy + 46); }
-    const name = e.full_name || "Celebrant's name"; ctx.fillStyle = "#fff"; fit(ctx, name, (s) => `800 ${s}px Fraunces, Georgia, serif`, W - 200, 78, 40); ctx.fillText(name, W / 2, 926);
-    const sub = [e.department, e.level && (/^\d/.test(e.level) ? "Level " + e.level : e.level)].filter(Boolean).join("  ·  "); ctx.fillStyle = GOLD2; ctx.font = '600 26px "Libre Franklin", sans-serif'; ctx.fillText(sub, W / 2, 966);
-    if (e.birth_month && e.birth_day) { ctx.fillStyle = GOLD; ctx.font = "800 30px Fraunces, Georgia, serif"; ctx.fillText(`${e.birth_day} ${MONTHS[e.birth_month - 1]}`, W / 2, 1008); }
-    ctx.fillStyle = "rgba(255,255,255,.94)"; ctx.font = 'italic 400 25px "Libre Franklin", sans-serif'; const lines = wrap(ctx, e.comment || "Your appreciation message will appear here.", 840); let ly = 1056; lines.slice(0, 4).forEach((l, i) => ctx.fillText(l + (i === 3 && lines.length > 4 ? "…" : ""), W / 2, ly + i * 31));
-    if (e.verse_ref) { ctx.fillStyle = GOLD2; ctx.font = '600 21px "Libre Franklin", sans-serif'; const vt = `\u201C${e.verse_text}\u201D`; ctx.save(); ctx.font = 'italic 400 21px "Libre Franklin", sans-serif'; let v = vt; while (ctx.measureText(v).width > 900 && v.length > 20) v = v.slice(0, -2); if (v !== vt) v = v.replace(/[\s,;:.]+$/, "") + "…\u201D"; ctx.fillStyle = GOLD2; ctx.fillText(v, W / 2, 1200); ctx.restore(); ctx.font = '700 21px "Libre Franklin", sans-serif'; ctx.fillText("\u2014 " + e.verse_ref, W / 2, 1226); }
-    ctx.fillStyle = GOLD; ctx.fillRect(30, H - 88, W - 60, 58); ctx.fillStyle = NAVY; ctx.font = "800 28px Fraunces, Georgia, serif"; spaced(ctx, "WIN.  BUILD.  COMMISSION.  \u00B7  DCF UNN", W / 2, H - 50, 3);
-  }
+  // Drawing lives in birthday-art.js (three layouts, three sizes). `size` is the preview/export shape; the published graphic is always portrait.
+  const artOpts = (e, size) => ({ layout: e.layout || "royal", size, name: e.full_name, dept: e.department, level: e.level, month: e.birth_month, day: e.birth_day, comment: e.comment, verseRef: e.verse_ref, verseText: e.verse_text, photo: S.photo, dcf: S.dcf, unn: S.unn });
+  function draw(cv, size) { window.DCFArt.draw(cv, artOpts(S.ed, size || S.size)); }
   async function loadFonts() { try { await Promise.all(["800 40px Fraunces", "600 40px Fraunces", '400 20px "Libre Franklin"', '600 20px "Libre Franklin"', 'italic 400 20px "Libre Franklin"', '700 20px "Libre Franklin"'].map((f) => document.fonts.load(f))); } catch (_) {} }
   async function setPhoto() { S.photo = null; S.note = ""; const u = S.ed && S.ed.photo_url; if (!u) { S.note = "No photograph yet. Upload one for the flier (their initials show until then)."; return; } S.photo = await loadImg(u, true); if (!S.photo) S.note = "Their photograph could not be loaded. Upload it again."; }
   async function loadUnn() { let url = null; try { const r = await D.api("team", { action: "site" }); url = r.settings && r.settings.unn_logo_url && r.settings.unn_logo_url.value; } catch (_) {} if (url) S.unn = await loadImg(url, true); if (!S.unn) { try { const d = localStorage.getItem("dcf_unn_logo"); if (d) S.unn = await loadImg(d); } catch (_) {} } }
-  const blob = (cv) => new Promise((ok) => cv.toBlob(ok, "image/png"));
+  const blob = (cv, type = "image/png") => new Promise((ok) => cv.toBlob(ok, type, type === "image/jpeg" ? 0.93 : undefined));
 
   // ---------- message suggestions (written from the celebrant's details; leaders always have the final say)
   function suggestions(e) {
@@ -65,8 +35,8 @@
       `Happy birthday, ${n}! The whole fellowship celebrates the gift of your life. May the Lord keep you in holiness and spiritual growth, open doors of favour, and make your life a vessel of revival on campus and beyond. We love you and we are praying for you.`,
     ];
   }
-  const blank = () => ({ id: null, member_id: null, full_name: "", department: "", level: "", birth_month: "", birth_day: "", celebrate_on: null, photo_url: "", comment: "", verse_ref: "", verse_text: "", hide_public: false, status: "draft", graphic_url: null });
-  const fromRow = (r) => ({ ...blank(), ...r, department: r.department || "", level: r.level || "", photo_url: r.photo_url || "", comment: r.comment || "", verse_ref: r.verse_ref || "", verse_text: r.verse_text || "" });
+  const blank = () => ({ id: null, member_id: null, full_name: "", department: "", level: "", birth_month: "", birth_day: "", celebrate_on: null, photo_url: "", comment: "", verse_ref: "", verse_text: "", hide_public: false, layout: "royal", status: "draft", graphic_url: null });
+  const fromRow = (r) => ({ ...blank(), ...r, department: r.department || "", level: r.level || "", photo_url: r.photo_url || "", comment: r.comment || "", verse_ref: r.verse_ref || "", verse_text: r.verse_text || "", layout: r.layout || "royal" });
   const canWrite = () => D.ctx.role !== "moderator";
 
   async function refresh(keepId) {
@@ -111,10 +81,17 @@
       <label>Verse text<textarea id="bvt" rows="2" maxlength="500" ${dis}>${esc(e.verse_text)}</textarea></label>
       <label class="ck"><input type="checkbox" id="bhp" ${e.hide_public ? "checked" : ""} ${dis}> Do not show this celebrant on the public website (their privacy choice). Greetings still go to them.</label></div>`;
   }
+  function layoutHtml() {
+    if (!S.ed) return ""; const dis = !canWrite() || S.ed.status === "cancelled" ? "disabled" : "";
+    return `<div class="card lay"><div class="laysel" id="blay">${window.DCFArt.LAYOUTS.map(([k, n]) => `<button type="button" class="${(S.ed.layout || "royal") === k ? "on" : ""}" data-l="${k}" ${dis}>${n}</button>`).join("")}</div>
+      <div class="laysel" id="bsize">${[["portrait", "Portrait 1080\u00D71350"], ["square", "Square 1080\u00D71080"], ["story", "WhatsApp status 1080\u00D71920"]].map(([k, n]) => `<button type="button" class="${S.size === k ? "on" : ""}" data-z="${k}">${n}</button>`).join("")}</div>
+      <p class="msg">Choose the design, then check it at each size. The version published on the website and sent by email is the portrait one.</p>
+      ${canWrite() ? `<p><label class="btn ghost sm" style="display:inline-block;cursor:pointer;margin:0">${S.unn ? "Change UNN logo" : "Upload UNN logo"}<input type="file" id="bunn" accept="image/png,image/jpeg,image/webp" hidden></label> <span class="msg">${S.unn ? "Official University of Nigeria logo is on every flier." : "Upload the official University of Nigeria logo once (a PNG with a clear background is best). It then appears on every flier."}</span></p>` : ""}</div>`;
+  }
   function actionsHtml() {
     const e = S.ed; if (!e) return ""; const w = canWrite(), live = e.status === "published", link = e.id ? `${SITE}/birthdays?id=${e.id}` : "";
     return `<div class="card"><div class="bacts">${w && e.status !== "cancelled" ? `<button class="btn" id="bsave">Save draft</button><button class="btn" id="bappr">${e.status === "draft" ? "Approve and schedule" : "Re-approve"}</button>${e.status === "approved" ? `<button class="btn ghost" id="bpub">Publish now</button>` : ""}<button class="btn ghost dng" id="bcan">Cancel celebration</button>` : ""}</div>
-      <div class="bacts"><button class="btn ghost" id="bdl">Download PNG</button><button class="btn ghost" id="bwa">WhatsApp</button><button class="btn ghost" id="bfb" ${live ? "" : "disabled"}>Facebook</button><button class="btn ghost" id="bcm">Copy message</button><button class="btn ghost" id="bcl" ${live ? "" : "disabled"}>Copy link</button></div>
+      <div class="bacts"><select id="bfmt" aria-label="File type"><option value="png">PNG</option><option value="jpg">JPG</option></select><button class="btn ghost" id="bdl">Download</button><button class="btn ghost" id="bwa">WhatsApp</button><button class="btn ghost" id="bfb" ${live ? "" : "disabled"}>Facebook</button><button class="btn ghost" id="bcm">Copy message</button><button class="btn ghost" id="bcl" ${live ? "" : "disabled"}>Copy link</button></div>
       <p class="msg">${e.status === "draft" ? "Approving draws the final graphic. It is published on the website automatically on the birthday (or straight away if the birthday is today). Any later edit needs approving again." : e.status === "approved" ? "Approved. It will go live automatically on the birthday." : live ? `Live on the website: ${esc(link)}` : ""}</p></div>`;
   }
   function commsHtml() {
@@ -134,7 +111,7 @@
   function paint() {
     const V = D.ctx.V, e = S.ed;
     V.innerHTML = `<div class="ph"><div><h2>Birthdays</h2><p>Prepare each celebrant's graphic and message one day ahead, approve it, and it is published automatically on their birthday.</p></div></div>
-      <div class="bwrap"><div class="card blist">${listHtml()}</div><div class="bmain"><div class="card bprev"><canvas id="bcv" aria-label="Birthday graphic preview"></canvas></div>
+      <div class="bwrap"><div class="card blist">${listHtml()}</div><div class="bmain"><div class="card bprev"><canvas id="bcv" aria-label="Birthday graphic preview"></canvas></div>${layoutHtml()}
       <div class="seg" id="bseg"><button data-t="design" class="${S.tab === "design" ? "on" : ""}">Design and message</button><button data-t="comms" class="${S.tab === "comms" ? "on" : ""}">Communications</button></div>
       ${S.tab === "design" ? editorHtml() + actionsHtml() : commsHtml()}</div></div>`;
     if (e) draw(document.getElementById("bcv")); else document.getElementById("bcv").width = 1;
@@ -156,6 +133,14 @@
 
   function wire() {
     const g = (i) => document.getElementById(i);
+    const lay = g("blay"); if (lay) lay.onclick = (ev) => { const l = ev.target.dataset.l; if (!l) return; read(); S.ed.layout = l; S.dirty = true; paint(); };
+    const sz = g("bsize"); if (sz) sz.onclick = (ev) => { const z = ev.target.dataset.z; if (!z) return; read(); S.size = z; paint(); };
+    const un = g("bunn"); if (un) un.onchange = () => busy(null, async () => {
+      const f = un.files[0]; if (!f) return; if (f.size > 3145728) throw new Error("That file is over 3 MB."); const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); }); const img = await loadImg(url); if (!img) throw new Error("That file is not a usable picture.");
+      try { localStorage.setItem("dcf_unn_logo", url.length < 900000 ? url : ""); } catch (_) {}
+      if (D.ctx.role === "super_admin") { try { const path = "brand/unn-logo-" + Date.now() + "." + (f.type.split("/")[1] || "png"), up = await D.ctx.sb.storage.from("gallery").upload(path, f, { contentType: f.type }); if (!up.error) await D.api("team", { action: "site_set", key: "unn_logo_url", value: D.ctx.sbUrl + "/storage/v1/object/public/gallery/" + path }); } catch (_) {} }
+      read(); S.unn = img; paint();
+    });
     g("bseg").onclick = async (ev) => { const t = ev.target.dataset.t; if (!t) return; read(); S.tab = t; paint(); if (t === "comms" && S.ed && S.ed.id && !S.hist) { try { S.hist = await call("history", { id: S.ed.id }); } catch (x) { S.hist = { messages: [], calls: [], contact: null }; } paint(); } };
     document.querySelector(".blist").onclick = async (ev) => {
       if (ev.target.id === "bnew") return pick(blank());
@@ -183,14 +168,15 @@
     const sv = g("bsave"); if (sv) sv.onclick = () => busy(sv, async () => { await save(); });
     const ap = g("bappr"); if (ap) ap.onclick = () => busy(ap, async () => {
       const ed = await save(true); if (!ed.comment || ed.comment.length < 10) throw new Error("Write the appreciation message first."); if (!ed.verse_ref || !ed.verse_text) throw new Error("Choose a Bible verse first.");
-      await setPhoto(); const cv = document.createElement("canvas"); draw(cv); const b = await blob(cv); if (!b) throw new Error("Could not draw the graphic. If the photo came from elsewhere, upload it again here.");
+      await setPhoto(); const cv = document.createElement("canvas"); draw(cv, "portrait"); const b = await blob(cv); if (!b) throw new Error("Could not draw the graphic. If the photo came from elsewhere, upload it again here.");
       const path = `birthdays/graphics/${ed.id}-${Date.now()}.png`, up = await D.ctx.sb.storage.from("gallery").upload(path, b, { contentType: "image/png" }); if (up.error) throw new Error("Could not save the graphic: " + up.error.message);
       const r = await call("approve", { id: ed.id, graphic_url: D.ctx.sbUrl + "/storage/v1/object/public/gallery/" + path }); await refresh(r.celebration.id); await setPhoto(); paint();
       alert(r.celebration.status === "published" ? "Approved and published on the website." : "Approved. It will be published automatically on the birthday.");
     });
     const pb = g("bpub"); if (pb) pb.onclick = () => busy(pb, async () => { const r = await call("publish", { id: e.id }); await refresh(r.celebration.id); paint(); });
     const cn = g("bcan"); if (cn) cn.onclick = () => { if (!confirm("Cancel this celebration? It will not be published.")) return; busy(cn, async () => { if (e.id) await call("cancel", { id: e.id }); await refresh(); S.ed = null; paint(); }); };
-    g("bdl").onclick = () => busy(null, async () => { read(); const cv = document.getElementById("bcv"), b = await blob(cv); if (!b) throw new Error("Could not make the picture."); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `birthday-${first(e.full_name).toLowerCase() || "dcf"}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
+    g("bdl").onclick = () => busy(null, async () => { read(); const jpg = g("bfmt").value === "jpg", cv = document.createElement("canvas"); draw(cv, S.size);
+      const b = await blob(cv, jpg ? "image/jpeg" : "image/png"); if (!b) throw new Error("Could not make the picture. If the photo came from elsewhere, upload it again here."); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `birthday-${first(e.full_name).toLowerCase() || "dcf"}-${S.size}.${jpg ? "jpg" : "png"}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
     const msg = () => `Happy Birthday, ${first(e.full_name)}! ${e.comment || ""} \u2014 DCF UNN`.trim(), link = () => `${SITE}/birthdays?id=${e.id}`;
     g("bwa").onclick = () => { read(); window.open("https://wa.me/?text=" + encodeURIComponent(msg() + (e.status === "published" ? "\n" + link() : "")), "_blank", "noopener"); if (e.status !== "published") alert("Download the graphic first, then attach it in the WhatsApp chat that just opened."); };
     g("bfb").onclick = () => window.open("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(link()), "_blank", "noopener");

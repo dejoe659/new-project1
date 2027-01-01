@@ -131,3 +131,11 @@ body.adm .bacts .dng{margin-left:auto;color:var(--bad)!important;border-color:#e
 body.adm .pv pre{white-space:pre-wrap;background:#f4f6fb;border:1px solid var(--line);border-radius:10px;padding:.8rem;font:inherit;font-size:.9rem;max-height:260px;overflow:auto}
 body.adm .bmain label textarea,body.adm .bmain label input:not([type=checkbox]),body.adm .bmain label select{width:100%}
 body.adm label.ck{display:flex;gap:.6rem;align-items:flex-start;margin-top:.9rem;line-height:1.4}body.adm label.ck input{width:auto;margin-top:.2rem;flex:none}
+body.adm .bprev canvas{max-height:78vh;width:auto;max-width:100%}
+body.adm .laysel{display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0 .7rem}body.adm .laysel button{border:1px solid #cdd6ea;background:#fff;color:var(--navy)!important;border-radius:9px;padding:.5rem .8rem;font-weight:600;font-size:.85rem;cursor:pointer}
+body.adm .laysel button.on{background:var(--navy)!important;color:#fff!important;border-color:var(--navy)}body.adm .laysel button:disabled{opacity:.55;cursor:default}
+body.adm .bacts select{border:1px solid #cdd6ea;border-radius:9px;padding:.5rem .6rem;background:#fff;color:var(--navy);font-weight:600}
+body.adm .laysel button:not(.on){background:#fff!important;color:var(--navy)!important}
+body.adm input[type=file][hidden]{display:none!important}
+body.adm #view .laysel button:not(.on){background:#fff!important;color:var(--navy)!important;border:1px solid #cdd6ea!important}
+body.adm #view .laysel button.on{background:var(--navy)!important;color:#fff!important}

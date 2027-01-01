@@ -85,3 +85,8 @@ test("emails render a graphic from our own storage and nothing else", () => {
   const out = t.render({ subject: "s", text: "Hello\n\n[image:" + s.SB + "/storage/v1/object/public/gallery/birthdays/graphics/x.png]\n\n[image:https://evil.example/a.png]" });
   const html = out.html; assert.match(html, /<img[^>]+birthdays\/graphics\/x\.png/); assert.doesNotMatch(html, /evil\.example/);
 });
+test("the flyer layout is saved, and unknown layouts fall back to royal", async () => {
+  const s = setup();
+  assert.equal((await s.call("boss", { action: "save", ...draft(), layout: "editorial" })).body.celebration.layout, "editorial");
+  assert.equal((await s.call("boss", { action: "save", ...draft({ full_name: "Bola Ade" }), layout: "<script>" })).body.celebration.layout, "royal");
+});

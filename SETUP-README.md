@@ -346,3 +346,8 @@ Until then, administrators can still record outcomes by hand for calls made by a
 - **Messages:** the birthday email/SMS use the approved message, verse, graphic and link. Templates are editable in Birthdays > Communications. Failed messages can be retried once from the same panel.
 - **Privacy:** `members.hide_birthday` / `hide_public` keep a person off the public page; only published rows are readable by visitors (RLS).
 - **Database:** migration 25 (already applied to the live project).
+
+## Phase 26: Premium flyer layouts
+- `assets/birthday-art.js` draws the flyer: **Luxury Editorial**, **Royal Celebration**, **Modern Institutional**, each at Portrait 1080x1350, Square 1080x1080 and WhatsApp status 1080x1920. Download as PNG or JPG from the Birthdays tab. The layout is saved per celebration (migration 26, applied live).
+- The approved graphic that is published on the site and embedded in the birthday email is always the Portrait PNG.
+- Upload the official UNN logo once in the Birthdays tab (it is left out, not faked, until uploaded). Logos are contained, never stretched.

@@ -83,12 +83,12 @@ const write = {
     if (!ownUrl(b.photo_url)) throw new Bad("That photo did not come from the upload box.");
     const comment = clean(b.comment, 600) || null, vr = clean(b.verse_ref, 60) || null, vt = clean(b.verse_text, 500) || null;
     const mid = b.member_id && UUID.test(String(b.member_id)) ? b.member_id : null;
-    const body = { member_id: mid, full_name: name, department: clean(b.department, 120) || null, level: level || null, birth_month: month, birth_day: day, photo_url: b.photo_url || null, comment, verse_ref: vr, verse_text: vt, hide_public: !!b.hide_public };
+    const body = { member_id: mid, full_name: name, department: clean(b.department, 120) || null, level: level || null, birth_month: month, birth_day: day, photo_url: b.photo_url || null, comment, verse_ref: vr, verse_text: vt, hide_public: !!b.hide_public, layout: ["editorial", "royal", "institutional"].includes(b.layout) ? b.layout : "royal" };
     let row;
     if (b.id) {
       const cur = await get(b.id); if (cur.status === "cancelled") throw new Bad("This celebration was cancelled. Create a new one if you need it.");
       body.celebrate_on = (cur.birth_month === month && cur.birth_day === day) ? cur.celebrate_on : nextDate(month, day);
-      const changed = ["full_name", "department", "level", "photo_url", "comment", "verse_ref", "verse_text"].some((k) => (cur[k] || null) !== (body[k] || null)) || body.celebrate_on !== cur.celebrate_on;
+      const changed = ["full_name", "department", "level", "photo_url", "comment", "verse_ref", "verse_text", "layout"].some((k) => (cur[k] || null) !== (body[k] || null)) || body.celebrate_on !== cur.celebrate_on;
       if (changed && cur.status !== "draft") { body.status = "draft"; body.graphic_url = null; body.approved_by = null; body.approved_at = null; body.published_at = null; }   // any change needs a fresh approval
       row = await patch(b.id, body);
     } else {
