@@ -56,7 +56,7 @@ const staff = {
       upcoming.push({ member_id: m.id, full_name: m.full_name, department: m.department, level: m.level, birth_month: month, birth_day: day, celebrate_on: on, photo_url: m.photo_url, hide_public: !!m.hide_birthday });
     }
     upcoming.sort((a, b) => a.celebrate_on.localeCompare(b.celebrate_on) || a.full_name.localeCompare(b.full_name));
-    return { today, celebrations: rows, upcoming, verses: VERSES, levels: LEVELS, templates: (t[0] && t[0].value) || null, defaults: cycle().BIRTHDAY_TPL };
+    return { today, social_ready: require("./social").ready(), celebrations: rows, upcoming, verses: VERSES, levels: LEVELS, templates: (t[0] && t[0].value) || null, defaults: cycle().BIRTHDAY_TPL };
   },
   async history(b, me) {
     const c = await get(b.id); if (!c.member_id) return { messages: [], calls: [], contact: null };
@@ -75,6 +75,8 @@ staff.preview = async (b) => {   // exactly what the celebrant would receive, bu
   const c = await get(b.id), [t] = await srv("site_settings?key=eq.birthday_templates&select=value&limit=1");
   return cycle().birthdayWording(c.full_name, { ...c, status: "published" }, t && t.value);
 };
+// After a celebration goes live: Facebook / Instagram posting. It never blocks or fails the approval.
+const social = async (row) => { try { await require("./social").postAll(row); } catch (_) {} };
 const write = {
   async save(b, me) {
     const name = clean(b.full_name, 120); if (name.length < 2) throw new Bad("Enter the celebrant's full name.");
@@ -108,11 +110,16 @@ const write = {
     if (!b.graphic_url || !ownUrl(b.graphic_url) || !String(b.graphic_url).includes("/birthdays/")) throw new Bad("The graphic was not saved. Try again.");
     const today = lagosDay(), live = c.celebrate_on <= today;
     const r = await patch(c.id, { status: live ? "published" : "approved", graphic_url: b.graphic_url, approved_by: me.email, approved_at: new Date().toISOString(), published_at: live ? new Date().toISOString() : null });
-    await audit(me, live ? "birthday_approve_publish" : "birthday_approve", c.id, { on: c.celebrate_on }); return { ok: true, celebration: r };
+    await audit(me, live ? "birthday_approve_publish" : "birthday_approve", c.id, { on: c.celebrate_on });
+    if (live) await social(r); return { ok: true, celebration: r };
   },
   async publish(b, me) {
     const c = await get(b.id); if (c.status !== "approved") throw new Bad(c.status === "published" ? "Already published." : "Approve it first. Unapproved graphics are never published.");
-    const r = await patch(c.id, { status: "published", published_at: new Date().toISOString() }); await audit(me, "birthday_publish", c.id); return { ok: true, celebration: r };
+    const r = await patch(c.id, { status: "published", published_at: new Date().toISOString() }); await audit(me, "birthday_publish", c.id); await social(r); return { ok: true, celebration: r };
+  },
+  async social_post(b, me) {
+    const c = await get(b.id); if (c.status !== "published") throw new Bad("Only a published celebration can be posted."); if (c.hide_public) throw new Bad("This celebrant asked not to be shown publicly.");
+    const r = await require("./social").postAll(c, { retryFailed: true }); await audit(me, "birthday_social", c.id, r); const [n] = await srv(`birthday_celebrations?id=eq.${c.id}&limit=1`); return { ok: true, result: r, celebration: n };
   },
   async cancel(b, me) { const c = await get(b.id); const r = await patch(c.id, { status: "cancelled", published_at: null }); await audit(me, "birthday_cancel", c.id); return { ok: true, celebration: r }; },
   async retry(b, me) {

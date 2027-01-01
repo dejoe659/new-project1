@@ -88,10 +88,15 @@
       <p class="msg">Choose the design, then check it at each size. The version published on the website and sent by email is the portrait one.</p>
       ${canWrite() ? `<p><label class="btn ghost sm" style="display:inline-block;cursor:pointer;margin:0">${S.unn ? "Change UNN logo" : "Upload UNN logo"}<input type="file" id="bunn" accept="image/png,image/jpeg,image/webp" hidden></label> <span class="msg">${S.unn ? "Official University of Nigeria logo is on every flier." : "Upload the official University of Nigeria logo once (a PNG with a clear background is best). It then appears on every flier."}</span></p>` : ""}</div>`;
   }
+  function socialHtml(e) {
+    const rd = (S.data && S.data.social_ready) || {}, soc = e.social || {}, row = (k, n) => { const x = soc[k]; return `<li><b>${n}</b>: ${!rd[k] ? "not connected yet" : x ? (x.status === "posted" ? "posted" : "failed (" + esc(x.error || "error") + ")") : e.status === "published" ? "waiting" : "posts automatically when it goes live"}</li>`; };
+    const any = rd.facebook || rd.instagram; return `<div class="msg"><b>Social media</b><ul style="margin:.3rem 0 .5rem 1.1rem">${row("facebook", "Facebook page")}${row("instagram", "Instagram")}</ul>${e.status === "published" && any && canWrite() && !e.hide_public ? `<button class="btn ghost sm" id="bsoc">Post to social media now</button>` : ""}${any ? "" : " Add META_PAGE_ID, META_PAGE_TOKEN and META_IG_USER_ID in Vercel to switch this on."}</div>`;
+  }
   function actionsHtml() {
     const e = S.ed; if (!e) return ""; const w = canWrite(), live = e.status === "published", link = e.id ? `${SITE}/birthdays?id=${e.id}` : "";
     return `<div class="card"><div class="bacts">${w && e.status !== "cancelled" ? `<button class="btn" id="bsave">Save draft</button><button class="btn" id="bappr">${e.status === "draft" ? "Approve and schedule" : "Re-approve"}</button>${e.status === "approved" ? `<button class="btn ghost" id="bpub">Publish now</button>` : ""}<button class="btn ghost dng" id="bcan">Cancel celebration</button>` : ""}</div>
       <div class="bacts"><select id="bfmt" aria-label="File type"><option value="png">PNG</option><option value="jpg">JPG</option></select><button class="btn ghost" id="bdl">Download</button><button class="btn ghost" id="bwa">WhatsApp</button><button class="btn ghost" id="bfb" ${live ? "" : "disabled"}>Facebook</button><button class="btn ghost" id="bcm">Copy message</button><button class="btn ghost" id="bcl" ${live ? "" : "disabled"}>Copy link</button></div>
+      ${socialHtml(e)}
       <p class="msg">${e.status === "draft" ? "Approving draws the final graphic. It is published on the website automatically on the birthday (or straight away if the birthday is today). Any later edit needs approving again." : e.status === "approved" ? "Approved. It will go live automatically on the birthday." : live ? `Live on the website: ${esc(link)}` : ""}</p></div>`;
   }
   function commsHtml() {
@@ -170,9 +175,11 @@
       const ed = await save(true); if (!ed.comment || ed.comment.length < 10) throw new Error("Write the appreciation message first."); if (!ed.verse_ref || !ed.verse_text) throw new Error("Choose a Bible verse first.");
       await setPhoto(); const cv = document.createElement("canvas"); draw(cv, "portrait"); const b = await blob(cv); if (!b) throw new Error("Could not draw the graphic. If the photo came from elsewhere, upload it again here.");
       const path = `birthdays/graphics/${ed.id}-${Date.now()}.png`, up = await D.ctx.sb.storage.from("gallery").upload(path, b, { contentType: "image/png" }); if (up.error) throw new Error("Could not save the graphic: " + up.error.message);
+      const jb = await blob(cv, "image/jpeg"); if (jb) await D.ctx.sb.storage.from("gallery").upload(path.replace(/\.png$/, ".jpg"), jb, { contentType: "image/jpeg" });   // Instagram only accepts JPEG
       const r = await call("approve", { id: ed.id, graphic_url: D.ctx.sbUrl + "/storage/v1/object/public/gallery/" + path }); await refresh(r.celebration.id); await setPhoto(); paint();
       alert(r.celebration.status === "published" ? "Approved and published on the website." : "Approved. It will be published automatically on the birthday.");
     });
+    const so = g("bsoc"); if (so) so.onclick = () => busy(so, async () => { const r = await call("social_post", { id: e.id }); await refresh(r.celebration.id); paint(); });
     const pb = g("bpub"); if (pb) pb.onclick = () => busy(pb, async () => { const r = await call("publish", { id: e.id }); await refresh(r.celebration.id); paint(); });
     const cn = g("bcan"); if (cn) cn.onclick = () => { if (!confirm("Cancel this celebration? It will not be published.")) return; busy(cn, async () => { if (e.id) await call("cancel", { id: e.id }); await refresh(); S.ed = null; paint(); }); };
     g("bdl").onclick = () => busy(null, async () => { read(); const jpg = g("bfmt").value === "jpg", cv = document.createElement("canvas"); draw(cv, S.size);

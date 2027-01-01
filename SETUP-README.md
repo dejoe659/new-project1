@@ -351,3 +351,7 @@ Until then, administrators can still record outcomes by hand for calls made by a
 - `assets/birthday-art.js` draws the flyer: **Luxury Editorial**, **Royal Celebration**, **Modern Institutional**, each at Portrait 1080x1350, Square 1080x1080 and WhatsApp status 1080x1920. Download as PNG or JPG from the Birthdays tab. The layout is saved per celebration (migration 26, applied live).
 - The approved graphic that is published on the site and embedded in the birthday email is always the Portrait PNG.
 - Upload the official UNN logo once in the Birthdays tab (it is left out, not faked, until uploaded). Logos are contained, never stretched.
+
+## Phase 27: Automatic Facebook and Instagram posting
+When a birthday flyer goes live (on the birthday, or when published by hand) it is posted once to the fellowship's Facebook Page and Instagram account, with the message, verse and link. Hidden celebrants are never posted. Results show in the Birthdays tab, with a "Post to social media now" retry.
+Set in Vercel: `META_PAGE_ID`, `META_PAGE_TOKEN` (a long-lived Page access token with pages_manage_posts, pages_read_engagement, instagram_basic, instagram_content_publish), `META_IG_USER_ID` (Instagram Business/Creator account linked to the Page). WhatsApp status and community posts cannot be automated by Meta; use the WhatsApp button in the Birthdays tab.

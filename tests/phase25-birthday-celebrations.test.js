@@ -90,3 +90,23 @@ test("the flyer layout is saved, and unknown layouts fall back to royal", async 
   assert.equal((await s.call("boss", { action: "save", ...draft(), layout: "editorial" })).body.celebration.layout, "editorial");
   assert.equal((await s.call("boss", { action: "save", ...draft({ full_name: "Bola Ade" }), layout: "<script>" })).body.celebration.layout, "royal");
 });
+test("a published flyer is posted once to Facebook and Instagram; failures are kept and hidden people are skipped", async () => {
+  const s = setup({ birthday_celebrations: [{ id: "c1", full_name: "Ada Obi", comment: "God bless you.", verse_ref: "Psalm 1:3", status: "published", hide_public: false, graphic_url: "https://x.supabase.co/storage/v1/object/public/gallery/birthdays/graphics/a.png", social: {} }, { id: "c2", full_name: "Hid Den", status: "published", hide_public: true, graphic_url: "https://x/a.png", social: {} }] });
+  Object.assign(process.env, { META_PAGE_ID: "P1", META_PAGE_TOKEN: "T", META_IG_USER_ID: "I1" });
+  const inner = global.fetch, hits = []; let igFail = false;
+  global.fetch = async (url, opt = {}) => { if (!String(url).startsWith("https://graph.facebook.com")) return inner(url, opt); hits.push({ url, body: String(opt.body) });
+    if (igFail && /I1\/media$/.test(url)) return { ok: false, status: 400, json: async () => ({ error: { message: "bad image" } }) };
+    return { ok: true, status: 200, json: async () => ({ id: "99", post_id: "P_99" }) }; };
+  try {
+    const social = s.api("_comms/social.js"), rows = s.db.t.birthday_celebrations;
+    assert.deepEqual(await social.postAll(rows[1]), { skipped: "not publishable" });
+    const r1 = await social.postAll(rows[0]); assert.deepEqual(r1, { facebook: "posted", instagram: "posted" });
+    assert.ok(hits.some((h) => /P1\/photos/.test(h.url)) && hits.some((h) => /I1\/media_publish/.test(h.url)));
+    assert.match(hits.find((h) => /I1\/media$/.test(h.url)).body, /a\.jpg/);                 // Instagram gets the JPEG
+    const n = hits.length; assert.deepEqual(await social.postAll(rows[0]), {}); assert.equal(hits.length, n);   // never twice
+    rows[0].social = {}; rows[0].id = "c1"; igFail = true; s.db.t.birthday_celebrations[0].social = { facebook: { status: "posted" } };
+    const r2 = await social.postAll(rows[0]); assert.equal(r2.instagram, "failed"); assert.match(rows[0].social.instagram.error, /bad image/);
+    assert.deepEqual(await social.postAll(rows[0]), {});                                       // failed ones wait for a manual retry
+    igFail = false; assert.equal((await social.postAll(rows[0], { retryFailed: true })).instagram, "posted");
+  } finally { delete process.env.META_PAGE_ID; delete process.env.META_PAGE_TOKEN; delete process.env.META_IG_USER_ID; global.fetch = inner; }
+});

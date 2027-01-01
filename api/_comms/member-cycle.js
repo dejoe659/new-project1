@@ -123,10 +123,11 @@ async function birthdayPublish(today = lagosDay()) {
   const since = lagosDay(new Date(new Date(today + "T12:00:00Z").getTime() - 3 * 864e5));   // catch up if the job missed a day
   const done = await srv(`birthday_celebrations?status=eq.approved&celebrate_on=lte.${today}&celebrate_on=gte.${since}&graphic_url=not.is.null`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ status: "published", published_at: new Date().toISOString(), updated_at: new Date().toISOString() }) });
   const open = await srv(`birthday_celebrations?status=eq.draft&celebrate_on=eq.${today}&select=full_name&limit=100`);
-  let sent = 0;
+  let sent = 0, posted = {};
+  for (const c of done) { try { posted[c.id] = await require("./social").postAll(c); } catch (_) {} }   // Facebook / Instagram, once each
   if (done.length) sent += await notifyLeaders(`Birthday published: ${done.map((c) => c.full_name).join(", ")}`, `The birthday celebration is now live on the website:\n\n${done.map((c) => `- ${c.full_name}  ${SITE}/birthdays?id=${c.id}`).join("\n")}`);
   if (open.length) sent += await notifyLeaders(`Birthday not ready: ${open.map((c) => c.full_name).join(", ")}`, `Today is the birthday of:\n\n${open.map((c) => `- ${c.full_name}`).join("\n")}\n\nThe birthday graphic has NOT been published because the preparation is not finished (it needs an appreciation message, a verse and your approval). Nothing incomplete is ever published. You can still finish it now: ${SITE}/admin (Birthdays). If you approve it today it goes live at once.`);
-  return { published: done.length, incomplete: open.length, sent };
+  return { published: done.length, incomplete: open.length, sent, posted };
 }
 // The day before: make sure each celebrant has a draft waiting, and tell the fellowship inbox and the super / content administrators where each one stands.
 async function adminBirthdayHeadsUp(today = lagosDay()) {
