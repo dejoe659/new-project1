@@ -148,11 +148,20 @@ async function adminBirthdayHeadsUp(today = lagosDay()) {
   return { people: people.length, drafted: fresh.length, sent: await notifyLeaders(subject, body) };
 }
 
+// Mondays: the leaders get the coming week's birthdays (with department and level) so they can plan how to celebrate them.
+async function weeklyBirthdayDigest(today = lagosDay()) {
+  if (isoWeekday(today) !== 1) return { skipped: "not Monday" };
+  const days = Array.from({ length: 7 }, (_, i) => lagosDay(new Date(new Date(today + "T12:00:00Z").getTime() + i * 864e5)));
+  const members = await srv("members?review_status=eq.approved&date_of_birth=not.is.null&select=full_name,department,level,date_of_birth&order=full_name.asc&limit=5000");
+  const lines = []; for (const d of days) for (const m of members.filter((x) => bdayOn(x.date_of_birth, d))) lines.push(`- ${prettyDate(d)}: ${m.full_name}${m.department || m.level ? " (" + [m.department, m.level && "Level " + m.level].filter(Boolean).join(", ") + ")" : ""}`);
+  if (!lines.length) return { people: 0, sent: 0 };
+  return { people: lines.length, sent: await notifyLeaders(`Birthdays this week (${lines.length})`, `Birthdays in the coming 7 days:\n\n${lines.join("\n")}\n\nUse the week to plan how the fellowship will celebrate them: a prayer, a card, a shout-out at service. Write each appreciation message and approve the graphic the day before: ${SITE}/admin (Birthdays)`) };
+}
 async function run() {
   const out = {};
-  for (const [k, f] of [["birthday_publish", birthdayPublish], ["birthdays", birthdays], ["reminders", serviceReminders], ["thanks", attendanceThanks], ["birthday_calls", () => require("./calling").birthdayCalls()], ["birthday_headsup", adminBirthdayHeadsUp]]) {
+  for (const [k, f] of [["birthday_publish", birthdayPublish], ["birthdays", birthdays], ["reminders", serviceReminders], ["thanks", attendanceThanks], ["birthday_calls", () => require("./calling").birthdayCalls()], ["birthday_weekly", weeklyBirthdayDigest], ["birthday_headsup", adminBirthdayHeadsUp]]) {
     try { out[k] = await f(); } catch (e) { console.error(k + " failed:", e); out[k] = { error: true }; }   // one failing never blocks the others
   }
   return out;
 }
-module.exports = { BIRTHDAY_TPL, adminBirthdayHeadsUp, birthdayPublish, bdayOn, run, birthdays, serviceReminders, attendanceThanks, birthdayWording, reminderWording, thanksWording, isoWeekday };
+module.exports = { weeklyBirthdayDigest, BIRTHDAY_TPL, adminBirthdayHeadsUp, birthdayPublish, bdayOn, run, birthdays, serviceReminders, attendanceThanks, birthdayWording, reminderWording, thanksWording, isoWeekday };

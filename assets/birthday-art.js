@@ -132,10 +132,76 @@
     ctx.fillStyle = "rgba(233,210,138,.75)"; ctx.font = `700 ${16 * k}px ${SANS}`; ctx.textAlign = "center"; spaced(ctx, "WIN.  BUILD.  COMMISSION.  \u00B7  DCF UNN", W / 2, H - 16 * k, 3 * k);
   }
 
-  const LAYOUTS = { editorial, royal, institutional };
+  // ---------------------------------------------------------------- Layout D: Ivory Classic
+  function classic(ctx, o, W, H) {
+    const k = W / 1080, sq = H < 1200, tall = H > 1500;
+    ctx.fillStyle = IVORY; ctx.fillRect(0, 0, W, H); const pg = ctx.createRadialGradient(W / 2, H * .45, 50, W / 2, H * .45, H * .7); pg.addColorStop(0, "rgba(255,255,255,.9)"); pg.addColorStop(1, "rgba(201,162,39,.12)"); ctx.fillStyle = pg; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = NAVY; ctx.lineWidth = 6 * k; ctx.strokeRect(34 * k, 34 * k, W - 68 * k, H - 68 * k); ctx.strokeStyle = GOLD; ctx.lineWidth = 2 * k; ctx.strokeRect(50 * k, 50 * k, W - 100 * k, H - 100 * k);
+    [[62, 62, 1, 1], [W / k - 62, 62, -1, 1], [62, H / k - 62, 1, -1], [W / k - 62, H / k - 62, -1, -1]].forEach(([x, y, a, b]) => corner(ctx, x * k, y * k, a, b, 50 * k, GOLD));
+    const hy = (sq ? 132 : 150) * k, R = (sq ? 48 : 56) * k; logo(ctx, o.dcf, 150 * k, hy, R, NAVY); logo(ctx, o.unn, W - 150 * k, hy, R, NAVY);
+    ctx.textAlign = "center"; ctx.fillStyle = NAVY; ctx.font = `800 ${32 * k}px ${SERIF}`; ctx.fillText("DUNAMIS CAMPUS FELLOWSHIP", W / 2, hy - 2 * k); ctx.fillStyle = "#8a6d12"; ctx.font = `600 ${18 * k}px ${SANS}`; spaced(ctx, "UNIVERSITY OF NIGERIA, NSUKKA", W / 2, hy + 32 * k, 4 * k);
+    let y = hy + R + (sq ? 70 : 100) * k; ctx.fillStyle = NAVY; ctx.font = `italic 600 ${(sq ? 44 : 56) * k}px ${SERIF}`; ctx.textAlign = "center"; ctx.fillText("Happy", W / 2, y);
+    y += (sq ? 96 : 124) * k; ctx.fillStyle = NAVY; ctx.font = `800 ${(sq ? 112 : 150) * k}px ${SERIF}`; ctx.fillText("Birthday", W / 2, y);
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(W / 2 - 140 * k, y + 26 * k); ctx.lineTo(W / 2 + 140 * k, y + 26 * k); ctx.stroke();
+    const sh = (o.comment || "").length > 260 ? .86 : 1, rx = (sq ? 120 : tall ? 260 : 150) * k * sh, ry = rx * 1.22, cx = W / 2, cy = y + 60 * k + ry;
+    ctx.save(); ctx.shadowColor = "rgba(11,31,77,.35)"; ctx.shadowBlur = 30 * k; ctx.shadowOffsetY = 12 * k; ctx.fillStyle = goldGrad(ctx, cx - rx, cy - ry, cx + rx, cy + ry); ctx.beginPath(); ctx.ellipse(cx, cy, rx + 10 * k, ry + 10 * k, 0, 0, 7); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, 7); ctx.clip(); if (o.photo) cover(ctx, o.photo, cx - rx, cy - ry, rx * 2, ry * 2, .22); else noPhoto(ctx, cx - rx, cy - ry, rx * 2, ry * 2, o.name); ctx.restore();
+    y = cy + ry + (sq ? 62 : tall ? 100 : 84) * k; nameLine(ctx, o, W / 2, y, W - 220 * k, (sq ? 58 : tall ? 86 : 72) * k, NAVY);
+    y += (sq ? 34 : tall ? 52 : 42) * k; ctx.fillStyle = "#8a6d12"; ctx.font = `700 ${(sq ? 20 : tall ? 28 : 24) * k}px ${SANS}`; ctx.textAlign = "center"; ctx.fillText(subText(o), W / 2, y);
+    const d = dateText(o); if (d) { y += (sq ? 32 : tall ? 52 : 42) * k; ctx.fillStyle = GOLD; ctx.font = `italic 700 ${(sq ? 24 : tall ? 32 : 28) * k}px ${SERIF}`; ctx.fillText(d, W / 2, y); }
+    const foot = H - 50 * k - 62 * k, vBox = (sq ? 84 : tall ? 170 : 116) * k, my = y + (sq ? 38 : tall ? 66 : 48) * k, mh = foot - vBox - my - 10 * k;
+    ctx.fillStyle = "#1c2a4a"; const mb = fitBlock(ctx, o.comment || "Your appreciation message will appear here.", (z) => `italic 400 ${z}px ${SANS}`, W - 260 * k, mh, (sq ? 22 : tall ? 33 : 26) * k, 17 * k); lines(ctx, mb, W / 2, my, "center");
+    const vy = my + mb.lines.length * mb.s * mb.lh + 10 * k; verseBlock(ctx, o, W / 2, vy + 8 * k, W - 240 * k, foot - vy, "#4a5a7c", "#8a6d12", (sq ? 16 : tall ? 24 : 19) * k);
+    ctx.fillStyle = NAVY; ctx.fillRect(50 * k, H - 50 * k - 56 * k, W - 100 * k, 56 * k); ctx.fillStyle = CHAMP; ctx.font = `800 ${23 * k}px ${SERIF}`; ctx.textAlign = "center"; spaced(ctx, "WIN.  BUILD.  COMMISSION.   \u00B7   DCF UNN", W / 2, H - 50 * k - 20 * k, 3 * k);
+  }
+
+  // ---------------------------------------------------------------- Layout E: Magazine Cover (photograph full width at the top)
+  function cover_(ctx, o, W, H) {
+    const k = W / 1080, sq = H < 1200, tall = H > 1500, ph = H * (sq ? .58 : tall ? .56 : .6);
+    ctx.fillStyle = DEEP; ctx.fillRect(0, 0, W, H);
+    if (o.photo) cover(ctx, o.photo, 0, 0, W, ph, .2); else { const g = ctx.createLinearGradient(0, 0, W, ph); g.addColorStop(0, ROYAL); g.addColorStop(1, NAVY); ctx.fillStyle = g; ctx.fillRect(0, 0, W, ph); ctx.fillStyle = "rgba(233,210,138,.25)"; ctx.font = `800 ${ph * .5}px ${SERIF}`; ctx.textAlign = "center"; ctx.fillText(initials(o.name), W / 2, ph * .62); }
+    const fade = ctx.createLinearGradient(0, ph * .45, 0, ph); fade.addColorStop(0, "rgba(7,21,56,0)"); fade.addColorStop(1, DEEP); ctx.fillStyle = fade; ctx.fillRect(0, ph * .45, W, ph * .55 + 1);
+    const top = ctx.createLinearGradient(0, 0, 0, 230 * k); top.addColorStop(0, "rgba(7,21,56,.85)"); top.addColorStop(1, "rgba(7,21,56,0)"); ctx.fillStyle = top; ctx.fillRect(0, 0, W, 230 * k);
+    const R = 46 * k; logo(ctx, o.dcf, 100 * k, 100 * k, R); logo(ctx, o.unn, W - 100 * k, 100 * k, R);
+    ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.font = `800 ${30 * k}px ${SERIF}`; ctx.fillText("DUNAMIS CAMPUS FELLOWSHIP", W / 2, 96 * k); ctx.fillStyle = CHAMP; ctx.font = `600 ${17 * k}px ${SANS}`; spaced(ctx, "UNIVERSITY OF NIGERIA, NSUKKA", W / 2, 128 * k, 4 * k);
+    let y = ph - (sq ? 70 : 96) * k; ctx.fillStyle = CHAMP; ctx.font = `600 ${(sq ? 22 : 26) * k}px ${SANS}`; spaced(ctx, "H A P P Y", W / 2, y, 13 * k);
+    y += (sq ? 96 : 130) * k; ctx.fillStyle = goldGrad(ctx, 0, y - 120 * k, 0, y); ctx.font = `800 ${(sq ? 128 : 170) * k}px ${SERIF}`; ctx.textAlign = "center"; ctx.fillText("Birthday", W / 2, y);
+    y += (sq ? 78 : tall ? 112 : 92) * k; nameLine(ctx, o, W / 2, y, W - 180 * k, (sq ? 54 : tall ? 82 : 66) * k, "#fff");
+    y += (sq ? 30 : tall ? 46 : 38) * k; ctx.fillStyle = CHAMP; ctx.font = `600 ${(sq ? 19 : tall ? 27 : 23) * k}px ${SANS}`; ctx.textAlign = "center"; const d = dateText(o); ctx.fillText([subText(o), d].filter(Boolean).join("   \u00B7   "), W / 2, y);
+    const foot = H - 30 * k - 54 * k, vBox = (sq ? 74 : tall ? 160 : 108) * k, my = y + (sq ? 30 : tall ? 60 : 42) * k, mh = foot - vBox - my;
+    ctx.fillStyle = "rgba(255,255,255,.94)"; const mb = fitBlock(ctx, o.comment || "Your appreciation message will appear here.", (z) => `italic 400 ${z}px ${SANS}`, W - 230 * k, mh, (sq ? 20 : tall ? 32 : 25) * k, 16 * k); lines(ctx, mb, W / 2, my, "center");
+    const vy = my + mb.lines.length * mb.s * mb.lh + 8 * k; verseBlock(ctx, o, W / 2, vy + 6 * k, W - 220 * k, foot - vy, CHAMP, "#fff", (sq ? 15 : tall ? 23 : 18) * k);
+    ctx.fillStyle = goldGrad(ctx, 0, H - 84 * k, W, H - 84 * k); ctx.fillRect(0, H - 54 * k, W, 54 * k); ctx.fillStyle = NAVY; ctx.font = `800 ${23 * k}px ${SERIF}`; ctx.textAlign = "center"; spaced(ctx, "WIN.  BUILD.  COMMISSION.   \u00B7   DCF UNN", W / 2, H - 19 * k, 3 * k);
+  }
+
+  // ---------------------------------------------------------------- Layout F: Gold Ribbon (banner across the middle)
+  function ribbon(ctx, o, W, H) {
+    const k = W / 1080, sq = H < 1200, tall = H > 1500;
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, ROYAL); bg.addColorStop(.55, NAVY); bg.addColorStop(1, DEEP); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); texture(ctx, W, H, .03);
+    const hy = (sq ? 104 : 120) * k, R = (sq ? 46 : 54) * k; logo(ctx, o.dcf, 110 * k, hy, R); logo(ctx, o.unn, W - 110 * k, hy, R);
+    ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.font = `800 ${32 * k}px ${SERIF}`; ctx.fillText("DUNAMIS CAMPUS FELLOWSHIP", W / 2, hy - 2 * k); ctx.fillStyle = CHAMP; ctx.font = `600 ${18 * k}px ${SANS}`; spaced(ctx, "UNIVERSITY OF NIGERIA, NSUKKA", W / 2, hy + 32 * k, 4 * k);
+    const sh = (o.comment || "").length > 260 ? .86 : 1, pr = (sq ? 110 : tall ? 300 : 150) * k * sh, cx = W / 2, cy = hy + R + (sq ? 40 : tall ? 90 : 60) * k + pr;
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 34 * k; ctx.shadowOffsetY = 12 * k; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx, cy, pr + 12 * k, 0, 7); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, pr, 0, 7); ctx.clip(); if (o.photo) cover(ctx, o.photo, cx - pr, cy - pr, pr * 2, pr * 2, .25); else noPhoto(ctx, cx - pr, cy - pr, pr * 2, pr * 2, o.name); ctx.restore();
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 6 * k; ctx.beginPath(); ctx.arc(cx, cy, pr + 12 * k, 0, 7); ctx.stroke();
+    // the ribbon (straight, with folded tails) carrying the headline
+    const by = cy + pr + (sq ? 36 : tall ? 70 : 52) * k, bh = (sq ? 100 : tall ? 150 : 124) * k, bx = 40 * k;
+    ctx.fillStyle = "#8a6d12"; ctx.beginPath(); ctx.moveTo(bx, by + 24 * k); ctx.lineTo(bx + 60 * k, by + 24 * k); ctx.lineTo(bx + 60 * k, by + bh + 24 * k); ctx.lineTo(bx, by + bh + 24 * k); ctx.lineTo(bx + 24 * k, by + bh / 2 + 24 * k); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(W - bx, by + 24 * k); ctx.lineTo(W - bx - 60 * k, by + 24 * k); ctx.lineTo(W - bx - 60 * k, by + bh + 24 * k); ctx.lineTo(W - bx, by + bh + 24 * k); ctx.lineTo(W - bx - 24 * k, by + bh / 2 + 24 * k); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.4)"; ctx.shadowBlur = 18 * k; ctx.shadowOffsetY = 8 * k; ctx.fillStyle = goldGrad(ctx, 0, by, W, by + bh); ctx.fillRect(bx + 40 * k, by, W - 2 * bx - 80 * k, bh); ctx.restore();
+    ctx.fillStyle = NAVY; ctx.font = `800 ${(sq ? 64 : tall ? 86 : 74) * k}px ${SERIF}`; ctx.textAlign = "center"; let ts = (sq ? 64 : tall ? 86 : 74) * k; while (ctx.measureText("HAPPY BIRTHDAY").width > W - 2 * bx - 150 * k && ts > 30) { ts -= 2; ctx.font = `800 ${ts}px ${SERIF}`; } ctx.fillText("HAPPY BIRTHDAY", W / 2, by + bh / 2 + ts * .33);
+    let y = by + bh + (sq ? 64 : tall ? 120 : 86) * k; nameLine(ctx, o, W / 2, y, W - 200 * k, (sq ? 56 : tall ? 92 : 70) * k, "#fff");
+    y += (sq ? 32 : tall ? 50 : 40) * k; ctx.fillStyle = CHAMP; ctx.font = `600 ${(sq ? 20 : tall ? 28 : 24) * k}px ${SANS}`; ctx.textAlign = "center"; ctx.fillText([subText(o), dateText(o)].filter(Boolean).join("   \u00B7   "), W / 2, y);
+    const foot = H - 30 * k - 24 * k, vBox = (sq ? 76 : tall ? 160 : 108) * k, my = y + (sq ? 34 : tall ? 60 : 44) * k, mh = foot - vBox - my;
+    ctx.fillStyle = "rgba(255,255,255,.94)"; const mb = fitBlock(ctx, o.comment || "Your appreciation message will appear here.", (z) => `italic 400 ${z}px ${SANS}`, W - 230 * k, mh, (sq ? 20 : tall ? 32 : 25) * k, 16 * k); lines(ctx, mb, W / 2, my, "center");
+    const vy = my + mb.lines.length * mb.s * mb.lh + 8 * k; verseBlock(ctx, o, W / 2, vy + 6 * k, W - 220 * k, foot - vy, CHAMP, "#fff", (sq ? 15 : tall ? 23 : 18) * k);
+    ctx.fillStyle = "rgba(233,210,138,.8)"; ctx.font = `700 ${17 * k}px ${SANS}`; ctx.textAlign = "center"; spaced(ctx, "WIN.  BUILD.  COMMISSION.  \u00B7  DCF UNN", W / 2, H - 28 * k, 3 * k);
+  }
+
+  const LAYOUTS = { editorial, royal, institutional, classic, cover: cover_, ribbon };
   function draw(cv, o) {
     const [W, H] = SIZES[o.size] || SIZES.portrait; cv.width = W; cv.height = H; const ctx = cv.getContext("2d"); ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
     (LAYOUTS[o.layout] || royal)(ctx, o, W, H); return [W, H];
   }
-  window.DCFArt = { draw, SIZES, LAYOUTS: [["editorial", "Luxury Editorial"], ["royal", "Royal Celebration"], ["institutional", "Modern Institutional"]] };
+  window.DCFArt = { draw, SIZES, LAYOUTS: [["editorial", "Luxury Editorial"], ["royal", "Royal Celebration"], ["institutional", "Modern Institutional"], ["classic", "Ivory Classic"], ["cover", "Magazine Cover"], ["ribbon", "Gold Ribbon"]] };
 })();

@@ -1,5 +1,8 @@
 // Public "Celebrating our DCF family": only approved, published celebrations are readable (RLS), so this never shows a draft.
-(()=>{const T=document.getElementById("today"),A=document.getElementById("archive"),H=document.getElementById("bdtoday");if(!T&&!H)return;
+(()=>{const SOON=document.getElementById("soon");
+const lagosNice=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",timeZone:"UTC"});
+if(SOON)fetch("/api/comms/birthdays").then(r=>r.ok?r.json():{upcoming:[]}).then(j=>{const u=j.upcoming||[];if(!u.length)return;const e=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));SOON.innerHTML=u.map(x=>`<li><b>${e(x.name)}</b><span>${e(lagosNice(x.on))}${x.days===1?" \u00B7 tomorrow":""}</span></li>`).join("");document.getElementById("soonwrap").hidden=false;const sec=document.getElementById("bdsec");if(sec)sec.hidden=false}).catch(()=>{});
+const T=document.getElementById("today"),A=document.getElementById("archive"),H=document.getElementById("bdtoday");if(!T&&!H)return;
 const SB="https://takdaiqvaxancqrqwwhy.supabase.co",K=(document.querySelector("script[src*='site.js']")&&window.SB_KEY)||null;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const lagos=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos"}).format(new Date());

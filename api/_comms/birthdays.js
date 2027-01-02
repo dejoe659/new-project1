@@ -7,6 +7,7 @@ const { SB, srv, hasSrv } = require("./db");
 const { adminAuth } = require("./admin-auth");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const lagosDay = (d = new Date()) => new Date(d.getTime() + 36e5).toISOString().slice(0, 10);
+const LAYOUT_KEYS = ["editorial", "royal", "institutional", "classic", "cover", "ribbon"];
 const LEVELS = ["100", "200", "300", "400", "500", "600", "Postgraduate", "Staff", "Alumni", "Other"];
 const VERSES = [
   { ref: "Numbers 6:24-26", text: "The LORD bless thee, and keep thee: The LORD make his face shine upon thee, and be gracious unto thee: The LORD lift up his countenance upon thee, and give thee peace." },
@@ -85,7 +86,7 @@ const write = {
     if (!ownUrl(b.photo_url)) throw new Bad("That photo did not come from the upload box.");
     const comment = clean(b.comment, 600) || null, vr = clean(b.verse_ref, 60) || null, vt = clean(b.verse_text, 500) || null;
     const mid = b.member_id && UUID.test(String(b.member_id)) ? b.member_id : null;
-    const body = { member_id: mid, full_name: name, department: clean(b.department, 120) || null, level: level || null, birth_month: month, birth_day: day, photo_url: b.photo_url || null, comment, verse_ref: vr, verse_text: vt, hide_public: !!b.hide_public, layout: ["editorial", "royal", "institutional"].includes(b.layout) ? b.layout : "royal" };
+    const body = { member_id: mid, full_name: name, department: clean(b.department, 120) || null, level: level || null, birth_month: month, birth_day: day, photo_url: b.photo_url || null, comment, verse_ref: vr, verse_text: vt, hide_public: !!b.hide_public, layout: LAYOUT_KEYS.includes(b.layout) ? b.layout : "royal" };
     let row;
     if (b.id) {
       const cur = await get(b.id); if (cur.status === "cancelled") throw new Bad("This celebration was cancelled. Create a new one if you need it.");
@@ -136,7 +137,24 @@ const write = {
     await audit(me, "birthday_templates", null); return { ok: true };
   },
 };
+// Public, no login: who has a birthday in the next 30 days, as "Ada O." and the day and month only (no photo, department or contact).
+// Members who hid their birthday, and cancelled celebrations, are left out.
+async function upcomingPublic() {
+  const today = lagosDay(), [members, cels] = await Promise.all([
+    srv("members?review_status=eq.approved&date_of_birth=not.is.null&hide_birthday=eq.false&select=id,full_name,date_of_birth&limit=5000"),
+    srv(`birthday_celebrations?celebrate_on=gt.${today}&select=member_id,full_name,status,hide_public&limit=500`)]);
+  const out = [], off = new Set(cels.filter((c) => c.status === "cancelled" || c.hide_public).map((c) => c.member_id || "n:" + String(c.full_name).toLowerCase()));
+  for (const m of members) {
+    if (off.has(m.id) || off.has("n:" + String(m.full_name).toLowerCase())) continue;
+    const month = Number(String(m.date_of_birth).slice(5, 7)), day = Number(String(m.date_of_birth).slice(8, 10)); let on; try { on = nextDate(month, day, lagosDay(new Date(Date.now() + 36e5 + 864e5))); } catch (_) { continue; }
+    const n = Math.round((new Date(on + "T12:00:00Z") - new Date(today + "T12:00:00Z")) / 864e5); if (n < 1 || n > 30) continue;
+    const parts = String(m.full_name).trim().split(/\s+/), name = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0];
+    out.push({ name, on, days: n });
+  }
+  out.sort((a, b) => a.on.localeCompare(b.on) || a.name.localeCompare(b.name)); return out.slice(0, 60);
+}
 module.exports = async (req, res) => {
+  if (req.method === "GET") { try { const list = await upcomingPublic(); res.setHeader("Cache-Control", "public, s-maxage=1800, stale-while-revalidate=3600"); return res.status(200).json({ upcoming: list }); } catch (e) { return res.status(200).json({ upcoming: [] }); } }
   if (req.method !== "POST") return res.status(405).json({ error: "POST only." });
   if (!hasSrv()) return res.status(503).json({ error: "Server key missing." });
   const me = await adminAuth(req, res); if (!me) return; const b = req.body || {};

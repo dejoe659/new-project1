@@ -355,3 +355,8 @@ Until then, administrators can still record outcomes by hand for calls made by a
 ## Phase 27: Automatic Facebook and Instagram posting
 When a birthday flyer goes live (on the birthday, or when published by hand) it is posted once to the fellowship's Facebook Page and Instagram account, with the message, verse and link. Hidden celebrants are never posted. Results show in the Birthdays tab, with a "Post to social media now" retry.
 Set in Vercel: `META_PAGE_ID`, `META_PAGE_TOKEN` (a long-lived Page access token with pages_manage_posts, pages_read_engagement, instagram_basic, instagram_content_publish), `META_IG_USER_ID` (Instagram Business/Creator account linked to the Page). WhatsApp status and community posts cannot be automated by Meta; use the WhatsApp button in the Birthdays tab.
+
+## Phase 28: Coming-up list, weekly digest, more flyer templates
+- Public "Coming up in the next 30 days" (on /birthdays and, when it has entries, the home page): first name + last initial and day/month only, from `GET /api/comms/birthdays`. Hidden people are left out.
+- Mondays the daily job emails leaders the coming week's birthdays (with department and level).
+- Three more flyer templates: Ivory Classic, Magazine Cover, Gold Ribbon (six in all). Migration 28 applied live.

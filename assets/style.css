@@ -76,3 +76,5 @@ footer{background:var(--navy);border-top:4px solid var(--gold)}footer strong{col
 .bday .in{padding:1rem;display:grid;gap:.4rem}.bday h3{margin:0}.bday small{color:#55627a}.bday p{margin:.2rem 0}
 .bday .share{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}.bday .share a,.bday .share button{font:600 .85rem "Libre Franklin",sans-serif;padding:.45rem .8rem;border-radius:8px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;text-decoration:none}
 .bday.focus{outline:3px solid var(--gold)}
+.soon{list-style:none;margin:.4rem 0 1.2rem;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.6rem}
+.soon li{display:flex;justify-content:space-between;gap:.6rem;background:#fff;border:1px solid #e3d9b4;border-left:4px solid var(--gold);border-radius:8px;padding:.6rem .8rem}.soon span{color:#55627a;font-size:.9rem;text-align:right}

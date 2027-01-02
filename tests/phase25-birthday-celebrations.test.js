@@ -110,3 +110,19 @@ test("a published flyer is posted once to Facebook and Instagram; failures are k
     igFail = false; assert.equal((await social.postAll(rows[0], { retryFailed: true })).instagram, "posted");
   } finally { delete process.env.META_PAGE_ID; delete process.env.META_PAGE_TOKEN; delete process.env.META_IG_USER_ID; global.fetch = inner; }
 });
+test("the public coming-up list shows only initials and dates, and leaves out hidden people", async () => {
+  const on = (n) => { const d = new Date(Date.now() + 36e5 + n * 864e5).toISOString().slice(0, 10); return "2003" + d.slice(4); };
+  const s = setup({ members: [
+    { id: "m1", full_name: "Ada Chinwe Obi", date_of_birth: on(5), review_status: "approved", hide_birthday: false, phone: "0803", email: "a@x.com" },
+    { id: "m2", full_name: "Hid Den", date_of_birth: on(6), review_status: "approved", hide_birthday: true },
+    { id: "m3", full_name: "Far Away", date_of_birth: on(60), review_status: "approved", hide_birthday: false }] });
+  const r = res(); await s.api("comms/[action].js")({ method: "GET", query: { action: "birthdays" }, headers: {} }, r);
+  assert.equal(r.code, 200); assert.equal(r.body.upcoming.length, 1); assert.equal(r.body.upcoming[0].name, "Ada O."); assert.doesNotMatch(JSON.stringify(r.body), /0803|a@x\.com|Chinwe|Hid|Far/);
+});
+test("the Monday digest lists the week's birthdays for leaders and stays quiet on other days", async () => {
+  const nodemailer = require("nodemailer"), sent = []; nodemailer.createTransport = () => ({ sendMail: async (m) => { sent.push(m); } });
+  const s = setup({ members: [{ id: "m1", full_name: "Ada Obi", department: "Law", level: "300", date_of_birth: "2003-01-06", review_status: "approved" }] }), cyc = s.api("_comms/member-cycle.js");
+  assert.deepEqual(await cyc.weeklyBirthdayDigest("2027-01-05"), { skipped: "not Monday" });           // a Tuesday
+  const r = await cyc.weeklyBirthdayDigest("2027-01-04");                                              // Monday
+  assert.equal(r.people, 1); assert.ok(sent.some((m) => /Birthdays this week/.test(m.subject) && /Ada Obi \(Law, Level 300\)/.test(m.text)));
+});
