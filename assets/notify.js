@@ -22,13 +22,17 @@
   const get = async (url, h) => { try { const r = await fetch(url, h ? { headers: h } : undefined); return r.ok ? await r.json() : null; } catch { return null; } };
   (async () => {
     const hd = K ? { apikey: K, Authorization: "Bearer " + K } : null;
-    const [S, ev, bd] = await Promise.all([
+    const [S, ev, bd, nt, up] = await Promise.all([
       SB && K ? get(SB + "/rest/v1/site_settings?key=eq.site_notice&select=value", hd) : null,
       get("/api/public?type=events"),
-      SB && K ? get(SB + "/rest/v1/birthday_celebrations?celebrate_on=eq." + lagos + "&select=id,full_name&limit=10", hd) : null]);
+      SB && K ? get(SB + "/rest/v1/birthday_celebrations?celebrate_on=eq." + lagos + "&select=id,full_name&limit=10", hd) : null,
+      SB && K ? get(SB + "/rest/v1/public_notifications?expires_at=gt." + encodeURIComponent(new Date().toISOString()) + "&select=id,title,body,link&order=created_at.desc&limit=5", hd) : null,
+      get("/api/comms/birthdays")]);
+    (nt || []).forEach((x) => items.push({ id: "p:" + x.id, title: x.title, text: x.body, href: x.link || "/" }));
     const n = S && S[0] && S[0].value; if (n && n.enabled && n.text) items.push({ id: "n:" + n.text.slice(0, 40), title: "Announcement", text: n.text, href: "/#events" });
     (ev || []).filter((e) => !e.date || e.date >= lagos).slice(0, 4).forEach((e) => items.push({ id: "e:" + e.title + e.date, title: e.title, text: [e.date && nice(e.date), e.venue].filter(Boolean).join(" · ") || "Upcoming event", href: "/events" }));
     if (bd && bd.length) items.push({ id: "b:" + lagos + bd.length, title: "Birthdays today", text: bd.map((x) => x.full_name.split(/\s+/)[0]).join(", ") + ": join us in celebrating", href: "/birthdays" });
+    const soon = ((up && up.upcoming) || []).filter((x) => x.days <= 7); if (soon.length) items.push({ id: "u:" + soon.map((x) => x.name + x.on).join(), title: "Birthdays this week", text: soon.slice(0, 4).map((x) => x.name + " (" + nice(x.on) + ")").join(", ") + (soon.length > 4 ? " and more" : ""), href: "/birthdays" });
     render();
   })();
   const close = () => { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); };

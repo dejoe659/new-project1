@@ -178,7 +178,25 @@
     await refreshBell(); const items = D.items || [], tot = items.reduce((s, i) => s + i[1], 0);
     V().innerHTML = head("Notifications", tot ? `${tot} things need attention.` : "You are all caught up.", `<button class="btn sm ghost" id="nr">Refresh</button>`) + `<div class="card">${items.map((i) => `<div class="act"><div class="av" style="${i[1] ? "background:#fde8e6;color:var(--bad)" : ""}">${i[1] || "✓"}</div><div style="flex:1">${esc(i[0])}</div><button class="btn sm ghost" data-go="${i[2]}">Open</button></div>`).join("")}</div>`;
     document.getElementById("nr").onclick = () => D.tabs.notifications();
+    if (D.ctx.role !== "moderator") await siteNotices();
   });
+  // Notices shown in the bell on the public website
+  async function siteNotices() {
+    const box = document.createElement("div"); box.style.cssText = "display:grid;gap:1rem;margin-top:1rem"; V().appendChild(box);
+    const paint = async () => {
+      let list = []; try { list = (await D.api("team", { action: "notif_list" })).notices || []; } catch (_) {}
+      const now = Date.now(), live = list.filter((n) => new Date(n.expires_at).getTime() > now);
+      box.innerHTML = `<div class="card"><h3>Send a notice to the website</h3><p class="msg">It appears in the bell on every page of the public site until it expires. Use it for short information people should see.</p>
+        <label>Title<input id="nt" maxlength="80" placeholder="e.g. Exam week prayer"></label><label>Message<textarea id="nb" rows="3" maxlength="300" placeholder="Write the notice (up to 300 characters)"></textarea></label>
+        <div class="bgrid"><label>Link (optional)<input id="nl" placeholder="/events or https://..."></label><label>Show for<select id="nd"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label></div>
+        <p><button class="btn" id="ns">Publish notice</button> <span class="msg" id="nm"></span></p></div>
+        <div class="card"><h3>Live notices</h3>${live.length ? live.map((n) => `<div class="act"><div style="flex:1"><b>${esc(n.title)}</b><div class="msg">${esc(n.body)} · until ${esc(new Date(n.expires_at).toLocaleDateString("en-GB"))}</div></div><button class="btn sm ghost" data-rm="${esc(n.id)}">Remove</button></div>`).join("") : '<p class="msg">No live notices.</p>'}</div>`;
+      box.querySelector("#ns").onclick = async (ev) => { const m = box.querySelector("#nm"), btn = ev.target; btn.disabled = true; m.textContent = "Publishing...";
+        try { await D.api("team", { action: "notif_add", title: box.querySelector("#nt").value, body: box.querySelector("#nb").value, link: box.querySelector("#nl").value, days: box.querySelector("#nd").value }); await paint(); } catch (e) { m.textContent = e.message; btn.disabled = false; } };
+      box.querySelectorAll("[data-rm]").forEach((b) => { b.onclick = async () => { if (!confirm("Remove this notice from the website?")) return; try { await D.api("team", { action: "notif_remove", id: b.dataset.rm }); await paint(); } catch (e) { alert(e.message); } }; });
+    };
+    await paint();
+  }
 
   // ---------- Announcements (messages)
   D.tabs.announcements = async () => {

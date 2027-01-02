@@ -80,6 +80,20 @@ const boss = {
     await srv(`admins?user_id=eq.${b.user_id}`, { method: "DELETE" }); await audit(me, "admin_remove", b.user_id); return { ok: true };
   },
 };
+const editors = {
+  // Notices for the public website bell (super / content administrators)
+  async notif_add(b, me) {
+    const title = String(b.title || "").trim(), body = String(b.body || "").trim(), link = String(b.link || "").trim(), days = Math.min(60, Math.max(1, Number(b.days) || 7));
+    if (title.length < 2 || title.length > 80) throw new Bad("Give the notice a short title (up to 80 characters)."); if (body.length < 2 || body.length > 300) throw new Bad("Write the notice (up to 300 characters).");
+    if (link && !/^(\/[A-Za-z0-9_.\/#?=&-]*|https:\/\/[^\s]+)$/.test(link)) throw new Bad("A link must start with / (a page on this site) or https://.");
+    await srv("public_notifications", { method: "POST", body: JSON.stringify({ title, body, link: link || null, expires_at: new Date(Date.now() + days * 864e5).toISOString(), created_by: me.email }) });
+    await audit(me, "notif_add", null, { title }); return { ok: true };
+  },
+  async notif_remove(b, me) {
+    if (!UUID.test(String(b.id))) throw new Bad("Choose a notice."); await srv(`public_notifications?id=eq.${b.id}`, { method: "DELETE" }); await audit(me, "notif_remove", b.id); return { ok: true };
+  },
+  async notif_list() { return { notices: await srv("public_notifications?select=id,title,body,link,expires_at,created_by,created_at&order=created_at.desc&limit=50") }; },
+};
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only." });
   if (!hasSrv()) return res.status(503).json({ error: "Server key missing." });
@@ -88,6 +102,7 @@ module.exports = async (req, res) => {
     let out;
     if (any[b.action]) out = await any[b.action](b);
     else if (boss[b.action]) { if (me.role !== "super_admin") throw new Bad("Only a super administrator can do that.", 403); out = await boss[b.action](b, me); }
+    else if (editors[b.action]) { if (me.role === "moderator") throw new Bad("Moderators cannot send website notices.", 403); out = await editors[b.action](b, me); }
     else throw new Bad("Unknown action.");
     return res.status(200).json(out);
   } catch (e) { if (e instanceof Bad) return res.status(e.code).json({ error: e.message }); throw e; }

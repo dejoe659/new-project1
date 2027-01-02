@@ -360,3 +360,6 @@ Set in Vercel: `META_PAGE_ID`, `META_PAGE_TOKEN` (a long-lived Page access token
 - Public "Coming up in the next 30 days" (on /birthdays and, when it has entries, the home page): first name + last initial and day/month only, from `GET /api/comms/birthdays`. Hidden people are left out.
 - Mondays the daily job emails leaders the coming week's birthdays (with department and level).
 - Three more flyer templates: Ivory Classic, Magazine Cover, Gold Ribbon (six in all). Migration 28 applied live.
+
+## Phase 29: Website notices (bell)
+Administrators (super and content) publish short notices in Notifications > "Send a notice to the website". They show in the bell on every public page until they expire and can be removed early. The bell also lists upcoming events, today's birthdays and the birthdays in the next 7 days. Migration 29 applied live.

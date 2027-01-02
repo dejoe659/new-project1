@@ -35,3 +35,14 @@ test("only a super admin edits site content, and values are validated", async ()
   assert.equal((await s.call("boss", { action: "site_set", key: "site_notice", value: { enabled: true, text: "Hi" } })).code, 200);
   assert.ok((await s.call("ed", { action: "site" })).body.settings.about_vision);
 });
+test("editors send website notices with validation; moderators cannot", async () => {
+  const s = setup(); s.db.t.public_notifications = [];
+  USERS.mod = { id: "44444444-4444-4444-8444-444444444444", email: "m@x.com", role: "moderator" };
+  assert.equal((await s.call("mod", { action: "notif_add", title: "Hello", body: "World" })).code, 403);
+  assert.equal((await s.call("ed", { action: "notif_add", title: "H", body: "World" })).code, 400);
+  assert.equal((await s.call("ed", { action: "notif_add", title: "Hello", body: "World", link: "javascript:alert(1)" })).code, 400);
+  assert.equal((await s.call("ed", { action: "notif_add", title: "Exam prayer", body: "Friday 5 PM", link: "/events", days: 7 })).code, 200);
+  const n = s.db.t.public_notifications[0]; assert.equal(n.link, "/events"); assert.ok(new Date(n.expires_at) > new Date());
+  assert.equal((await s.call("ed", { action: "notif_list" })).body.notices.length, 1);
+  assert.equal((await s.call("ed", { action: "notif_remove", id: n.id })).code, 200); assert.equal(s.db.t.public_notifications.length, 0);
+});
